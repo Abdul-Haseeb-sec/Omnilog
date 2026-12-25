@@ -833,6 +833,9 @@ def _leaves_network(dest):
 SSH_BURST, SSH_BURST_SECONDS, SSH_SLOW_TOTAL = 10, 300, 40
 # Repeated failures must be close together, or very many, to count as one problem.
 REPEAT_WINDOW_SECONDS, REPEAT_SLOW_TOTAL = 86400, 40
+# Ports used to move between computers. Many hosts on 80 or 443 is ordinary browsing.
+SWEEP_PORTS = frozenset({21, 22, 23, 135, 139, 445, 1433, 3306, 3389, 5900, 5985, 5986})
+SWEEP_THRESHOLD = 20
 
 
 def _close_together(times, needed):
@@ -885,9 +888,12 @@ def evaluate_rules(records, threshold=None, window_hours=1, stats=None):
     port_scan_ts = {}
     distributed_ssh = collections.defaultdict(collections.Counter)
     syn_only_ssh = set()
+    distributed_services = collections.defaultdict(set)
     distributed_ssh_ts = {}
     outbound_bytes = collections.defaultdict(collections.Counter)
     bytes_ts = {}
+    swept = collections.defaultdict(set)  # (source, port) -> computers tried
+    swept_ts = {}
     key_times = collections.defaultdict(list)
     untimed_keys = collections.Counter()
     untimed = 0
@@ -945,9 +951,19 @@ def evaluate_rules(records, threshold=None, window_hours=1, stats=None):
                             port_scan_ts.setdefault(orig_h, [_tsf, _tsf])[1] = _tsf
                         except (ValueError, TypeError):
                             pass
+                if resp_h and (record.get('pcap_event') == 'syn' or record.get('conn_state')):
+                    try:
+                        port = int(record.get('id.resp_p'))
+                    except (ValueError, TypeError):
+                        port = None
+                    if port in SWEEP_PORTS:
+                        swept[(orig_h, port)].add(resp_h)
+                        span = swept_ts.setdefault((orig_h, port), [_tsf, _tsf])
+                        span[0], span[1] = min(span[0], _tsf), max(span[1], _tsf)
                 auth = record.get('auth_success')
                 if resp_h and auth in (False, 'F', 'f', 'false'):
                     distributed_ssh[resp_h][orig_h] += 1
+                    distributed_services[resp_h].add(str(record.get('service') or 'ssh'))
                     if record.get('pcap_event') == 'syn':
                         syn_only_ssh.add(resp_h)
                     distributed_ssh_ts.setdefault(resp_h, [_tsf, _tsf])[1] = _tsf
@@ -1207,6 +1223,21 @@ def evaluate_rules(records, threshold=None, window_hours=1, stats=None):
                 'raw_logs': [],
                 'detection_confidence': 'Parsed Log',
                 'metrics': {'unique_source_ips': len(sources), 'source_ips': sorted(sources)[:25]},
+                'not_ssh': distributed_services[target] != {'ssh'},
+            })
+
+    for (ip, port), targets in swept.items():
+        if len(targets) >= SWEEP_THRESHOLD:
+            ts_r = swept_ts[(ip, port)]
+            alerts.append({
+                'source_ip': ip, 'dest_ip': f'{len(targets)} hosts',
+                'window_start': datetime.fromtimestamp(ts_r[0], tz=timezone.utc).isoformat(),
+                'window_end': datetime.fromtimestamp(ts_r[1], tz=timezone.utc).isoformat(),
+                'event_count': len(targets),
+                'detection_type': 'host_sweep',
+                'raw_logs': [],
+                'detection_confidence': 'Behaviour match',
+                'metrics': {'port': port, 'hosts': len(targets), 'sample_hosts': sorted(targets)[:25]},
             })
 
     # Data exfiltration: unusually large outbound data volume

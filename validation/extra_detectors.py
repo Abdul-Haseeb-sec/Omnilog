@@ -805,6 +805,13 @@ ENGINE_CHECKS = {
         "One source probed many ports.",
         "Check which ports answered and close unneeded ones.",
     ),
+    "host_sweep": (
+        "One port tried on many computers",
+        "high",
+        "T1046",
+        "One source tried the same remote-access or file-sharing port on many computers, as worms do.",
+        "Isolate the source unless it is a scanner or management server you run.",
+    ),
     "data_exfiltration": (
         "Data Exfiltration (Large Outbound Volume)",
         "high",
@@ -842,6 +849,7 @@ INBOUND = {
     "compromised_login",
     "password_spray",
     "port_scan",
+    "host_sweep",
     "http_error",
     "sql_injection",
     "path_traversal",
@@ -920,6 +928,10 @@ def describe(alert):
         severity, meaning = "low", "Someone ran ordinary commands with sudo."
     if alert.get("malware_families"):
         meaning = f"This matches the way {' and '.join(alert['malware_families'])} malware behaves."
+    if alert.pop("not_ssh", False):
+        alert["detection_label"] = "Login failures from several sources"
+        meaning = "Several sources failed to log in to one target."
+        action = "Require multi-factor login on the target and rate limit by account."
     victim, attacker = _parties(alert)
     alert.update(
         severity=alert.get("severity") or severity,
