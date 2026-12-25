@@ -3,6 +3,7 @@ export type Verdict = 'TRUE POSITIVE' | 'FALSE POSITIVE' | 'UNKNOWN'
 
 export interface Alert {
   source_ip: string
+  tag_ip?: string | null
   dest_ip?: string
   classification: Verdict
   classification_source?: string

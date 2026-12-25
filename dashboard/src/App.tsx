@@ -209,7 +209,7 @@ export default function App() {
       })
       if (report) {
         const alerts = report.alerts.map(a =>
-          a.source_ip === ip ? { ...a, classification, classification_source: 'Manual Tag' } : a,
+          a.tag_ip === ip ? { ...a, classification, classification_source: 'Manual Tag' } : a,
         )
         const idx = selected ? report.alerts.indexOf(selected) : 0
         setReport({ ...report, alerts })

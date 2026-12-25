@@ -244,13 +244,13 @@ export function Alerts({
               </ol>
             </div>
           )}
-          {isIp(current.source_ip) && (
+          {isIp(current.tag_ip ?? '') && (
             <div className="detail-actions">
-              <button type="button" className="btn danger" onClick={() => tag(current.source_ip, 'TRUE POSITIVE')}>
-                Mark address malicious
+              <button type="button" className="btn danger" onClick={() => tag(current.tag_ip!, 'TRUE POSITIVE')}>
+                Mark {current.tag_ip} malicious
               </button>
-              <button type="button" className="btn" onClick={() => tag(current.source_ip, 'FALSE POSITIVE')}>
-                Mark address safe
+              <button type="button" className="btn" onClick={() => tag(current.tag_ip!, 'FALSE POSITIVE')}>
+                Mark {current.tag_ip} safe
               </button>
             </div>
           )}
