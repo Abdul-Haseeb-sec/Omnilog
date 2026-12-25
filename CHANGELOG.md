@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Gap fixes (25 December 2026)
+- A crafted SSH user name can no longer fake the source address.
+- "Mark safe" now tags the address an alert accuses, not your own machine. That address is also looked up.
+- Failed logins with no date or an ambiguous date are counted, and the report warns.
+- Repeated failures need to fall within 24 hours, or number 40 or more.
+- Suricata flow records and UDP traffic count towards large uploads.
+- New check: one port tried on many computers.
+- Signatures split across in-order packets are found. Family names in mail and web pages are ignored.
+- Hex-coded commands are decoded. Non-SSH logins are no longer labelled as SSH attacks.
+
 ### Upgrade note
 - Docker Compose now keeps IP tags and reports in the `omnilog-data` volume. Existing `threat_intel.json` and `reports/` are not moved automatically; see "Upgrading from 2.0.0" in the README.
 - Docker Compose no longer passes `VITE_API_KEY` to the dashboard. Enter the key under **Settings** instead. If you deployed 2.0.0 with it set, change that key: it was readable by anyone who could open the dashboard.

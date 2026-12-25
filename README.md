@@ -239,6 +239,7 @@ Labels come from `validation/extra_detectors.py`, which the dashboard's **Detect
 | SSH Brute Force (Failed Authentication) | High | T1110.001 | |
 | Repeated failed logins | High | T1110.001 | Includes FTP in captures. 5+ on one account in a day, or 10+ on any account in an hour |
 | Distributed SSH Attack (Multi-Source) | High | T1110.003 | 5+ sources, or 3 persistent ones |
+| One port tried on many computers | High | T1046 | 20+ computers on one remote-access or file-sharing port |
 | Data Exfiltration (Large Outbound Volume) | High | T1048 | To outside addresses only |
 | Cross-site scripting attempt | Medium | T1190 | |
 | Suricata alert | Medium | — | Priority 1 and 2 alerts in `eve.json` |
@@ -301,7 +302,7 @@ Context columns are read from `alert.dynamic_context` and left empty when not pr
 pip install pytest
 python -m pytest tests/ -v
 
-# Labelled detection scorecard (38 cases: 26 attacks, 12 benign)
+# Labelled detection scorecard (39 cases: 27 attacks, 12 benign)
 python alarmcheck/run.py
 
 # Frontend lint, type check, and production build
@@ -311,10 +312,11 @@ npx tsc --noEmit
 npm run build
 ```
 
-Latest `alarmcheck/run.py` result: **38/38 labelled cases behaved as expected** (26 attacks caught, 12 benign quiet). Known gaps are reported explicitly by the script:
+Latest `alarmcheck/run.py` result: **39/39 labelled cases behaved as expected** (27 attacks caught, 12 benign quiet). Known gaps are reported explicitly by the script:
 
 - Slow password guessing that uses a new user name and a new address each time
-- A command hidden as hex codes
+
+The full list is in [KNOWN_GAPS.md](KNOWN_GAPS.md).
 
 ### Checked against real recordings
 
@@ -344,7 +346,7 @@ OmniLog/
 ├── render.yaml                      # Render deployment manifest
 ├── run_prod.sh                      # Gunicorn production launcher
 ├── alarmcheck/
-│   └── run.py                       # Labelled detection scorecard (38 cases + known gaps)
+│   └── run.py                       # Labelled detection scorecard (39 cases + known gaps)
 ├── detections/
 │   ├── *.yml                        # YAML/Sigma detection rules
 │   └── malware_signatures.json      # Compiled malware family signatures

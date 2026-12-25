@@ -22,7 +22,7 @@
 
 ## Limits
 - Not 100% accurate. AlarmCheck uses small synthetic cases, not real-world traffic.
-- Known misses: a slow spray from a few addresses over a day, commands hidden by splitting variables.
+- Known misses: slow guessing that uses a new user name each time. See KNOWN_GAPS.md.
 - Binary .evtx is not supported (save as XML). Plain text gets signature checks only.
 - Signature alerts mean an attempt was seen, not that it succeeded.
 - Public IPs in alerts are looked up at AlienVault OTX (or AbuseIPDB with a key).
