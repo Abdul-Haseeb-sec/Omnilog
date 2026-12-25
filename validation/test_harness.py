@@ -529,7 +529,16 @@ def _to_epoch(value):
             return str((dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)).timestamp())
         except ValueError:
             return value
-    # Day/month order is ambiguous in 01/02/2026, so only unambiguous layouts are read.
+    # 12/25/2026 and 25/12/2026 can each mean one thing. 01/02/2026 cannot, so it stays unread.
+    slash = re.fullmatch(r'(\d{1,2})/(\d{1,2})/(\d{4})[ ,]+(\d{1,2}):(\d\d)(?::(\d\d))?', value.strip())
+    if slash:
+        a, b, year, hour, minute, second = (int(x or 0) for x in slash.groups())
+        if a == b or a > 12 or b > 12:
+            month, day = (b, a) if a > 12 else (a, b)
+            try:
+                return str(datetime(year, month, day, hour, minute, second, tzinfo=timezone.utc).timestamp())
+            except ValueError:
+                return value
     for layout in ('%d/%b/%Y:%H:%M:%S %z', '%Y/%m/%d %H:%M:%S'):
         try:
             dt = datetime.strptime(value.strip(), layout)
@@ -567,6 +576,8 @@ def _normalize_suricata(rec):
         n['service'] = 'ssh' if 'ssh' in sig.lower() else 'alert'
         if str(info.get('severity')) in ('1', '2'):
             n['ids_signature'], n['ids_severity'] = sig, info.get('severity')
+    elif etype == 'flow':
+        n['orig_bytes'] = (rec.get('flow') or {}).get('bytes_toserver')
     elif etype == 'ssh':
         n['service'] = 'ssh'  # the event says a session happened, not whether login worked
     return n
