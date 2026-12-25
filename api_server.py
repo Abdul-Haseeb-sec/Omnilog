@@ -840,6 +840,11 @@ def extract_pcap_to_jsonl(pcap_path: str, output_path: str) -> dict:
                     # ── UDP / DNS ──────────────────────────────────────────
                     elif isinstance(ip_pkt.data, dpkt.udp.UDP):
                         udp = ip_pkt.data
+                        if 53 not in (udp.sport, udp.dport) and len(udp.data) > 100:
+                            out.write(json.dumps({
+                                "ts": ts, "id.orig_h": src_ip, "id.resp_h": dst_ip, "id.resp_p": udp.dport,
+                                "proto": "udp", "pcap_event": "data", "payload_bytes": len(udp.data),
+                            }) + '\n')
                         if udp.sport == 53 or udp.dport == 53:
                             try:
                                 dns = dpkt.dns.DNS(udp.data)
