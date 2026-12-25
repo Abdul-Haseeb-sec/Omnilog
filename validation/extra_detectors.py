@@ -483,6 +483,9 @@ def _joined(text):
 
 def _variants(text):
     """The text as written, then with common disguises removed."""
+    if "\\x" in text:  # hex escapes, and the printf wrapper usually around them
+        text = re.sub(r"\\x([0-9a-fA-F]{2})", lambda m: chr(int(m[1], 16)), text)
+        text = re.sub(r"\$\(\s*(?:printf|echo -e)\s+(['\"])([\w./-]+)\1\s*\)", r"\2", text)
     plain = (
         unquote_plus(unquote_plus(text)) if "%" in text or "+" in text else text
     )
