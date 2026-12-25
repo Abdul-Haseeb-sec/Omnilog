@@ -831,23 +831,29 @@ def _leaves_network(dest):
 
 
 SSH_BURST, SSH_BURST_SECONDS, SSH_SLOW_TOTAL = 10, 300, 40
+# Repeated failures must be close together, or very many, to count as one problem.
+REPEAT_WINDOW_SECONDS, REPEAT_SLOW_TOTAL = 86400, 40
 
 
-def evaluate_rules(records, threshold=None, window_hours=1):
+def _close_together(times, needed):
+    times = sorted(times)
+    return any(times[i + needed - 1] - times[i] <= REPEAT_WINDOW_SECONDS for i in range(len(times) - needed + 1))
+
+
+def evaluate_rules(records, threshold=None, window_hours=1, stats=None):
     """
     O(N) streaming cumulative anomaly detection.
 
-    Counts are tracked cumulatively across the entire dataset (no time-window
-    eviction). This is a deliberate design choice for analyzing bounded,
-    already-collected files: it prevents slow attacks from evading detection
-    by straddling a window boundary. The window_hours parameter is accepted
-    for API compatibility but is not currently used for eviction.
+    Repeated failures raise an alert when enough of them fall within 24 hours
+    (a sliding window, so there is no boundary to straddle) or when there are
+    very many in total. window_hours is accepted for API compatibility only.
     """
     alerts = []
     windows = {}
     counts = collections.Counter()  # (orig_h, detection) → events
     pcap_counts = collections.Counter()
     alerted = {}  # (orig_h, detection) → index in alerts[]
+    needed = {}
     first_dt = {}
     last_dt = {}
     first_dest = {}
@@ -882,6 +888,9 @@ def evaluate_rules(records, threshold=None, window_hours=1):
     distributed_ssh_ts = {}
     outbound_bytes = collections.defaultdict(collections.Counter)
     bytes_ts = {}
+    key_times = collections.defaultdict(list)
+    untimed_keys = collections.Counter()
+    untimed = 0
 
     observer = extra_detectors.Observer()
     for record in observer.tap(records):
@@ -915,11 +924,15 @@ def evaluate_rules(records, threshold=None, window_hours=1):
             record.get('pcap_event') == 'malware_beacon' or str(record.get('malware_name') or '').lower() not in EMPTY_VALUES)
 
         # ── Pre-filter: track patterns across ALL records ──────────────────
-        if orig_h and ts_val:
-            try:
-                _tsf = float(ts_val)
-            except (ValueError, TypeError):
+        try:
+            _tsf = float(ts_val) if ts_val else None
+            if _tsf is not None and not 0 <= _tsf < 4e9:
                 _tsf = None
+        except (ValueError, TypeError):
+            _tsf = None
+        if _tsf is None:
+            untimed += 1
+        if orig_h:
             if _tsf is not None:
                 # A SYN in a capture, or a connection Zeek saw go unanswered or refused
                 if record.get('pcap_event') == 'syn' or record.get('conn_state') in ('S0', 'REJ', 'RSTOS0'):
@@ -1007,20 +1020,25 @@ def evaluate_rules(records, threshold=None, window_hours=1):
         if not is_error:
             continue
 
-        if not ts_val or not orig_h:
+        if not orig_h:
             continue
 
-        try:
-            dt = datetime.fromtimestamp(float(ts_val), tz=timezone.utc)
-        except (ValueError, TypeError, OSError):
-            continue
+        # A record with no readable time is still counted; its alert says the time is unknown.
+        dt = datetime.fromtimestamp(_tsf or 0, tz=timezone.utc)
 
         key = (orig_h, detection_type)
         if key not in windows:
             windows[key] = deque(maxlen=100)
             first_dt[key] = last_dt[key] = dt
             first_dest[key] = record.get('id.resp_h', '')
-        first_dt[key], last_dt[key] = min(first_dt[key], dt), max(last_dt[key], dt)
+        if _tsf is None:
+            untimed_keys[key] += 1
+        else:
+            if first_dt[key].timestamp() == 0:
+                first_dt[key] = dt
+            first_dt[key], last_dt[key] = min(first_dt[key], dt), max(last_dt[key], dt)
+            if len(key_times[key]) < 10000:
+                key_times[key].append(_tsf)
         windows[key].append(record)
         counts[key] += 1
         pcap_counts[key] += bool(record.get('pcap_event'))
@@ -1030,19 +1048,19 @@ def evaluate_rules(records, threshold=None, window_hours=1):
             if query and len(unique_domains[orig_h]) < 10000:
                 unique_domains[orig_h].add(query)
             if len(dns_arrival_times[orig_h]) < 10000:
-                dns_arrival_times[orig_h].append(float(ts_val))
+                dns_arrival_times[orig_h].append(_tsf or 0)
         elif detection_type in ('ssh_brute_force', 'login_brute_force'):
             username = record.get('username')
             if username and len(unique_usernames[orig_h]) < 10000:
                 unique_usernames[orig_h].add(username)
             if len(ssh_arrival_times[orig_h]) < 10000:
-                ssh_arrival_times[orig_h].append(float(ts_val))
+                ssh_arrival_times[orig_h].append(_tsf or 0)
         elif detection_type == 'http_error':
             uri = record.get('uri') or record.get('query', '')
             if uri and len(unique_uris[orig_h]) < 10000:
                 unique_uris[orig_h].add(uri)
             if len(http_arrival_times[orig_h]) < 10000:
-                http_arrival_times[orig_h].append(float(ts_val))
+                http_arrival_times[orig_h].append(_tsf or 0)
 
         # Cumulative counting — no eviction. See docstring for rationale.
         # Each detection is counted on its own, so unrelated errors never add up to
@@ -1055,6 +1073,7 @@ def evaluate_rules(records, threshold=None, window_hours=1):
             rule_threshold = next((r.threshold for r in LOADED_RULES
                                    if r.type_name == detection_type and r.threshold is not None), 5)
 
+        needed[key] = rule_threshold
         if counts[key] >= rule_threshold and key not in alerted:
             alerted[key] = len(alerts)
             alerts.append({'source_ip': orig_h, 'dest_ip': first_dest[key], 'detection_type': detection_type})
@@ -1065,6 +1084,10 @@ def evaluate_rules(records, threshold=None, window_hours=1):
         times = sorted(ssh_arrival_times[key[0]])
         burst = any(times[i + SSH_BURST - 1] - times[i] <= SSH_BURST_SECONDS for i in range(len(times) - SSH_BURST + 1))
         if not burst and len(times) < SSH_SLOW_TOTAL:
+            alerts[alerted.pop(key)] = None
+
+    for key in [k for k in alerted if k[1] not in ('malware_beacon', 'privilege_escalation')]:
+        if not (untimed_keys[key] or counts[key] >= REPEAT_SLOW_TOTAL or _close_together(key_times[key], needed[key])):
             alerts[alerted.pop(key)] = None
 
     for key, index in alerted.items():
@@ -1274,6 +1297,8 @@ def evaluate_rules(records, threshold=None, window_hours=1):
             
         alert['dynamic_context']['Executive Summary'] = f"On {weekday}, {date_str} at approximately {hh_mm} UTC, {host_kind}{host_clause} at {orig_h}{user_clause} was {action_clause}.{c2_clause}"
 
+    if stats is not None:
+        stats['untimed'] = untimed
     return alerts
 
 
@@ -1534,7 +1559,8 @@ def main():
     log.info("Loading logs (streaming mode)...")
     records = parse_log(args.zeek_log)
     gt_records = load_ground_truth(args.ground_truth)
-    alerts = evaluate_rules(records, threshold=args.threshold)
+    stats = {}
+    alerts = evaluate_rules(records, threshold=args.threshold, stats=stats)
 
     mode = "lab" if gt_records else "live"
     report = {
@@ -1544,6 +1570,7 @@ def main():
         "rule_name": "High Volume Anomalies (SSH / DNS / HTTP)",
         "threshold": args.threshold if args.threshold is not None else "auto",
         "alerts": [],
+        "untimed_records": stats.get("untimed", 0),
         "checks": extra_detectors.check_catalogue(),
     }
 

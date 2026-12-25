@@ -1008,6 +1008,7 @@ def upload_file():
             'read': pcap_stats['packets_read'] if pcap_stats else (int(parsed_match.group(2)) if parsed_match else None),
             'used': pcap_stats['packets_read'] - pcap_stats['errors'] if pcap_stats else (int(parsed_match.group(1)) if parsed_match else None),
             'truncated': bool(pcap_stats and pcap_stats['truncated']),
+            'untimed': report.get('untimed_records', 0),
         }
 
         # Persist to run history
