@@ -103,7 +103,7 @@ class TestParseLog:
         records = list(parse_log(path))
         os.unlink(path)
         assert len(records) == 1
-        assert "Parsed 1/2 usable records" in caplog.text
+        assert "Parsed 1/1 usable records" in caplog.text  # the #fields header is not a skipped record
 
     def test_syslog_format(self):
         content = 'Aug 10 14:23:01 server sshd[123]: Failed password for root from 192.168.1.100 port 54321 ssh2\n'
@@ -266,7 +266,8 @@ class TestEvaluateRules:
             {'ts': '1000', 'id.orig_h': '9.9.9.10', 'id.resp_h': '8.8.8.8', 'id.resp_p': '1234', 'pcap_event': 'malware_beacon', 'malware_name': 'STRRAT'},
         ] + self._make_ssh_events('9.9.9.10', 15)
         alerts = evaluate_rules(iter(events), threshold=15, window_hours=1)
-        assert len(alerts) == 1
+        # Malware and the failed logins are separate findings about the same host
+        assert {a['detection_type'] for a in alerts} == {'malware_beacon', 'ssh_brute_force'}
         ctx = alerts[0]['dynamic_context']
         assert ctx['Host Name'] == 'test-host'
         assert ctx['Windows User Account'] == 'jdoe'

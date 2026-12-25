@@ -1,0 +1,53 @@
+# Serves the dashboard and passes /api/ to the OmniLog server, so both share one address.
+server {
+    listen 80;
+    server_tokens off;
+    root /usr/share/nginx/html;
+    index index.html;
+
+    gzip on;
+    gzip_types text/css application/javascript application/json image/svg+xml;
+    gzip_min_length 1024;
+    gzip_proxied any;
+
+    add_header X-Content-Type-Options nosniff always;
+    add_header X-Frame-Options DENY always;
+    add_header Referrer-Policy no-referrer always;
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self' ${DASHBOARD_CONNECT_SRC}; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
+
+    # Looked up on each request, so restarting the server container does not break the dashboard
+    resolver 127.0.0.11 valid=10s;
+
+    location /api/ {
+        set $backend http://backend:5000;
+        rewrite ^/api/(.*)$ /$1 break;
+        proxy_pass $backend;
+        proxy_http_version 1.1;
+        proxy_set_header Host $http_host;
+        # Replaced, not added to, so a visitor cannot pretend to be another address
+        proxy_set_header X-Forwarded-For $remote_addr;
+
+        # Large captures: send them straight through, then wait for the analysis
+        client_max_body_size ${MAX_UPLOAD_MB}m;
+        client_body_timeout 300s;
+        proxy_request_buffering off;
+        proxy_send_timeout 1100s;
+        proxy_read_timeout 1100s;
+    }
+
+    location = /healthz {
+        access_log off;
+        add_header Content-Type text/plain;
+        return 200 "ok\n";
+    }
+
+    # File names change with every build, so browsers can keep them
+    location /assets/ {
+        expires 1y;
+        try_files $uri =404;
+    }
+
+    location / {
+        try_files $uri /index.html;
+    }
+}

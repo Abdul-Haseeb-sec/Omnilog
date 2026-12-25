@@ -1,0 +1,25 @@
+# Secrets and saved data never go into the image
+.env*
+data
+reports
+threat_intel.json
+intel_cache.json
+otx_cache.json
+*.pcap
+*.pcapng
+*.log
+*.zip
+
+# Not needed to run the API
+.git
+.github
+.vscode
+.playwright-mcp
+dashboard
+tests
+**/node_modules
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+.venv
+venv

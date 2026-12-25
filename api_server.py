@@ -44,6 +44,7 @@ def _load_malware_signatures():
                         'pattern': re.compile(sig['pattern'].encode('utf-8', errors='ignore')),
                         'confidence': sig.get('confidence', 'Signature Match'),
                         'parser': sig.get('parser'),
+                        'whole_request': sig.get('type') == 'http_request',
                     })
             _log.info("Loaded %d malware signatures", len(sigs))
         except Exception as e:
@@ -91,6 +92,14 @@ ALLOWED_ORIGINS = [
 MAX_UPLOAD_MB = int(os.getenv("MAX_UPLOAD_MB", "500"))
 API_PORT = int(os.getenv("API_PORT", "5000"))
 SUBPROCESS_TIMEOUT = int(os.getenv("SUBPROCESS_TIMEOUT", "120"))
+# Big logs take about half a second per MB, so the limit grows with the file up to this ceiling.
+# run_prod.sh keeps Gunicorn's own timeout above it.
+MAX_ANALYSIS_SECONDS = 900
+
+
+def time_limit(size_bytes):
+    """Seconds an analysis may run: SUBPROCESS_TIMEOUT, or 1.5 s per MB when that is longer."""
+    return max(SUBPROCESS_TIMEOUT, min(MAX_ANALYSIS_SECONDS, int(size_bytes / (1024 * 1024) * 1.5)))
 API_KEY = os.getenv("API_KEY")
 
 ALLOWED_EXTENSIONS = ('.log', '.csv', '.tsv', '.json', '.jsonl', '.gz', '.txt', '.pcap', '.pcapng', '.cap', '.xml')
@@ -115,8 +124,12 @@ def _resolve_project_root():
     return candidate
 
 SCRIPT_DIR = _resolve_project_root()
-REPORTS_DIR = os.path.join(SCRIPT_DIR, 'reports')
-INTEL_FILE = os.path.join(SCRIPT_DIR, 'threat_intel.json')
+ON_WINDOWS = os.name == "nt"
+# Everything OmniLog saves lives here. Containers mount one folder, not single files:
+# a file mounted on its own cannot be replaced atomically.
+DATA_DIR = os.getenv('OMNILOG_DATA_DIR') or SCRIPT_DIR
+REPORTS_DIR = os.path.join(DATA_DIR, 'reports')
+INTEL_FILE = os.path.join(DATA_DIR, 'threat_intel.json')
 
 # ── Logging ────────────────────────────────────────────────────────────────────
 logging.basicConfig(
@@ -183,13 +196,49 @@ def _atomic_write_json(path, data):
 
 # ── PCAP Extraction ────────────────────────────────────────────────────────────
 
+class UnreadableCapture(ValueError):
+    """The capture cannot be analysed. The message is safe to show to the user."""
+
+
 def _open_pcap(fobj):
     """Try pcap then pcapng format."""
     try:
         return dpkt.pcap.Reader(fobj)
-    except ValueError:
+    except (ValueError, dpkt.dpkt.Error):
         fobj.seek(0)
+    try:
         return dpkt.pcapng.Reader(fobj)
+    except (ValueError, dpkt.dpkt.Error, struct.error):
+        raise UnreadableCapture('This is not a valid packet capture. Upload a .pcap, .pcapng or .cap file.') from None
+
+
+def _packets(reader, stats):
+    """Yield packets, keeping what was read when a capture is cut off part way."""
+    try:
+        yield from reader
+    except (ValueError, dpkt.dpkt.Error, struct.error):
+        stats["truncated"] = True
+
+
+WEB_PORTS = (80, 8080, 8000)
+HTTP_METHODS = (b'GET ', b'POST ', b'PUT ', b'HEAD ', b'DELETE ')
+
+
+def _signature_view(data: bytes, sport: int) -> bytes:
+    """The part of a payload where a malware name means malware.
+
+    Pages and search addresses can mention a family by name, so a web server's page
+    text and a request's address are left out. Headers and request bodies stay in.
+    """
+    if data.startswith(b'HTTP/1.'):
+        return data.partition(b'\r\n\r\n')[0]
+    if sport in WEB_PORTS:
+        return b''
+    if data.startswith(HTTP_METHODS):
+        head, _, body = data.partition(b'\r\n\r\n')
+        headers = [h for h in head.split(b'\r\n')[1:] if not h.lower().startswith((b'referer:', b'host:', b'cookie:'))]
+        return b'\r\n'.join(headers) + b'\r\n\r\n' + body
+    return data
 
 
 def _account_full_names(payload: bytes):
@@ -209,7 +258,10 @@ def extract_pcap_to_jsonl(pcap_path: str, output_path: str) -> dict:
       • HTTP responses    → status_code for 4xx/5xx detection
     """
     stats: dict[str, Any] = {"tcp_connections": 0, "dns_events": 0, "http_events": 0,
-                             "tcp_bytes_tracked": 0, "packets_read": 0, "errors": 0, "linktype": ""}
+                             "tcp_bytes_tracked": 0, "packets_read": 0, "errors": 0, "linktype": "", "truncated": False}
+    strong_sigs = [s for s in _MALWARE_SIGS if s['confidence'] != 'Weak Heuristic']  # weak ones never raise an alert
+    connections: dict = {}    # (client, port, server, port) -> sequence number of its SYN
+    ftp_logins = {}  # flow -> (user name, password was just sent)
 
     client_users: dict = {}   # ip -> account names that IP itself used
     looked_up: list = []      # (ip, account, full name) returned by a server
@@ -220,8 +272,9 @@ def extract_pcap_to_jsonl(pcap_path: str, output_path: str) -> dict:
         stats["linktype"] = linktype
 
         if linktype != DLT_EN10MB and linktype != DLT_LINUX_SLL and linktype not in DLT_RAW_VALUES:
-            log.warning("Unsupported PCAP linktype %d — supported: Ethernet (1), Linux SLL (113), Raw IP (12/14/101)", linktype)
-            return stats
+            raise UnreadableCapture(
+                f'This capture type is not supported (link type {linktype}). OmniLog reads Ethernet, Linux "any" and raw IP '
+                'captures. Wi-Fi monitor-mode captures are not supported.')
 
         with open(output_path, 'w', encoding='utf-8') as out:
 
@@ -236,7 +289,7 @@ def extract_pcap_to_jsonl(pcap_path: str, output_path: str) -> dict:
             try:
                 f.seek(0)
                 pcap2 = _open_pcap(f)
-                for _ts2, _buf2 in pcap2:
+                for _ts2, _buf2 in _packets(pcap2, stats):
                     try:
                         if linktype == DLT_EN10MB:
                             _eth2 = dpkt.ethernet.Ethernet(_buf2)
@@ -356,7 +409,7 @@ def extract_pcap_to_jsonl(pcap_path: str, output_path: str) -> dict:
             # Re-open the reader — Pass 1 exhausted the file handle.
             f.seek(0)
             pcap = _open_pcap(f)
-            for ts, buf in pcap:
+            for ts, buf in _packets(pcap, stats):
 
                 stats["packets_read"] += 1
                 try:
@@ -658,15 +711,20 @@ def extract_pcap_to_jsonl(pcap_path: str, output_path: str) -> dict:
 
                         # Signatures first, on every payload. The alert belongs to the client,
                         # even when the matching bytes came back from the server.
+                        flow = (src_ip, tcp.sport, dst_ip, tcp.dport)
+                        # Whoever sent the SYN is the client; guess from the port only if it was not captured.
+                        from_server = flow not in connections and (
+                            (dst_ip, tcp.dport, src_ip, tcp.sport) in connections or tcp.sport < 1024 <= tcp.dport)
                         if tcp.data:
-                            from_server = tcp.sport < 1024 <= tcp.dport
                             client, server, server_port = (dst_ip, src_ip, tcp.sport) if from_server else (src_ip, dst_ip, tcp.dport)
                         # Malware Signatures Check (uses module-level _MALWARE_SIGS compiled at startup)
                         malware_name = None
                         malware_confidence = None
 
-                        for sig in sorted(_MALWARE_SIGS, key=lambda s: s['confidence'] == 'Weak Heuristic'):
-                            if sig['pattern'].search(tcp.data):
+                        view = _signature_view(tcp.data, tcp.sport) if tcp.data else b''
+                        request = tcp.data if tcp.data.startswith(HTTP_METHODS) else b''
+                        for sig in strong_sigs if view else ():
+                            if sig['pattern'].search(request if sig['whole_request'] else view):
                                 malware_name = sig['family']
                                 malware_confidence = sig['confidence']
                                 break
@@ -691,7 +749,12 @@ def extract_pcap_to_jsonl(pcap_path: str, output_path: str) -> dict:
                                     pass
                             out.write(json.dumps(m_rec) + '\n')
 
-                        if is_syn:
+                        if is_syn and connections.get(flow) == tcp.seq:
+                            pass  # the same connection attempt, sent again
+                        elif is_syn:
+                            if len(connections) >= 1_000_000:
+                                connections.clear()  # bound memory on scans and floods
+                            connections[flow] = tcp.seq
                             rec = {"ts": ts, "id.orig_h": src_ip, "id.resp_h": dst_ip,
                                    "id.resp_p": tcp.dport, "proto": "tcp",
                                    "pcap_event": "syn"}
@@ -702,7 +765,7 @@ def extract_pcap_to_jsonl(pcap_path: str, output_path: str) -> dict:
                             stats["tcp_connections"] += 1
 
                         # HTTP request line and headers, so web attack signatures apply to captures too
-                        elif tcp.data.startswith((b'GET ', b'POST ', b'PUT ', b'HEAD ', b'DELETE ')):
+                        elif tcp.data.startswith(HTTP_METHODS):
                             head = tcp.data[:4096].decode('latin-1', errors='ignore').split('\r\n')
                             agent = next((h.split(':', 1)[1].strip() for h in head[1:] if h.lower().startswith('user-agent:')), '')
                             out.write(json.dumps({
@@ -712,19 +775,32 @@ def extract_pcap_to_jsonl(pcap_path: str, output_path: str) -> dict:
                             }) + '\n')
                             stats["http_events"] += 1
 
-                        # HTTP response parsing (ports 80/8080/8000)
-                        elif tcp.sport in (80, 8080, 8000) and tcp.data and tcp.data[:4] == b'HTTP':
+                        # HTTP status line. The body usually spans packets, so only the first line is read.
+                        elif re.match(rb'HTTP/1\.[01] \d{3}\b', tcp.data):
                             try:
-                                resp = dpkt.http.Response(tcp.data)
                                 out.write(json.dumps({
                                     "ts": ts, "id.orig_h": dst_ip,
                                     "id.resp_h": src_ip, "id.resp_p": tcp.sport,
                                     "proto": "tcp", "service": "http",
-                                    "status_code": resp.status,
+                                    "status_code": int(tcp.data[9:12]),
                                 }) + '\n')
                                 stats["http_events"] += 1
                             except Exception:
                                 pass
+
+                        # FTP sends logins in the clear, so the server's answer to a password is known
+                        elif tcp.dport == 21 and tcp.data[:5].upper() in (b'USER ', b'PASS '):
+                            name, _ = ftp_logins.get(flow, ('', False))
+                            is_pass = tcp.data[:4].upper() == b'PASS'
+                            if len(ftp_logins) >= 100_000: ftp_logins.clear()
+                            ftp_logins[flow] = (name if is_pass else tcp.data[5:85].decode('utf-8', 'replace').strip(), is_pass)
+                        elif tcp.sport == 21 and tcp.data[:3] in (b'530', b'230') and ftp_logins.get((dst_ip, tcp.dport, src_ip, 21), ('', False))[1]:
+                            name, _ = ftp_logins.pop((dst_ip, tcp.dport, src_ip, 21))
+                            out.write(json.dumps({
+                                "ts": ts, "id.orig_h": dst_ip, "id.resp_h": src_ip, "id.resp_p": 21,
+                                "proto": "tcp", "service": "ftp", "username": name,
+                                "auth_success": tcp.data[:3] == b'230',
+                            }) + '\n')
 
                         # Track TCP payload bytes for data exfil detection and Malware/LDAP
                         elif tcp.data and len(tcp.data) > 0:
@@ -736,6 +812,7 @@ def extract_pcap_to_jsonl(pcap_path: str, output_path: str) -> dict:
                                     "ts": ts, "id.orig_h": src_ip, "id.resp_h": dst_ip,
                                     "id.resp_p": tcp.dport, "proto": "tcp",
                                     "pcap_event": "data", "payload_bytes": payload_len,
+                                    **({"from_server": True} if from_server else {}),
                                 }) + '\n')
                                 stats["tcp_bytes_tracked"] += payload_len
 
@@ -804,6 +881,12 @@ def is_rate_limited(ip, limit=10, window=60):
 
 
 # ── Routes ─────────────────────────────────────────────────────────────────────
+
+@app.route('/health', methods=['GET'])
+def health():
+    """Liveness check for hosting platforms. Needs no key and reveals nothing."""
+    return jsonify({'status': 'ok'}), 200
+
 
 @app.route('/upload', methods=['POST'])
 def upload_file():
@@ -892,13 +975,15 @@ def upload_file():
         if is_pcap:
             cmd.extend(['--threshold', '5'])
 
+        limit = time_limit(os.path.getsize(process_path))
         result = subprocess.run(cmd, cwd=os.getcwd(), capture_output=True,
-                                text=True, timeout=SUBPROCESS_TIMEOUT)
+                                text=True, timeout=limit)
 
+        if ON_WINDOWS and result.returncode != 0 and 'Errno 22' in (result.stderr or ''):
+            raise OSError(22, 'blocked')
         if result.returncode != 0 or not os.path.exists(report_file):
             log.error("Harness failed (rc=%d): %s", result.returncode, result.stderr)
-            return jsonify({'error': 'Analysis engine failed',
-                            'logs': result.stdout + result.stderr}), 500
+            return jsonify({'error': 'The analysis engine failed. Details are in the server log.'}), 500
 
         output_logs = result.stdout + "\n" + result.stderr
         parsed_match = re.search(r"Parsed (\d+)/(\d+) usable records", output_logs)
@@ -907,8 +992,7 @@ def upload_file():
             total = int(parsed_match.group(2))
             if yielded == 0 and total > 0:
                 return jsonify({
-                    'error': '0 usable events extracted from this file — check that the format/schema matches what OmniLog expects',
-                    'logs': output_logs
+                    'error': '0 usable events extracted from this file — check that the format/schema matches what OmniLog expects'
                 }), 400
 
         with open(report_file, 'r', encoding='utf-8') as f:
@@ -922,7 +1006,8 @@ def upload_file():
             'file': safe_name,
             'format': 'Packet capture' if pcap_stats else (fmt.group(1).strip() if fmt else 'Unknown'),
             'read': pcap_stats['packets_read'] if pcap_stats else (int(parsed_match.group(2)) if parsed_match else None),
-            'used': None if pcap_stats else (int(parsed_match.group(1)) if parsed_match else None),
+            'used': pcap_stats['packets_read'] - pcap_stats['errors'] if pcap_stats else (int(parsed_match.group(1)) if parsed_match else None),
+            'truncated': bool(pcap_stats and pcap_stats['truncated']),
         }
 
         # Persist to run history
@@ -930,19 +1015,34 @@ def upload_file():
         history_path = os.path.join(REPORTS_DIR, f"{request_id}.json")
         try:
             with open(history_path, 'w', encoding='utf-8') as hf:
-                json.dump(report, hf, indent=2)
+                json.dump(report, hf)
         except OSError:
             log.warning("Failed to persist report to history")
 
         return jsonify(report), 200
 
-    except subprocess.TimeoutExpired:
-        log.error("Harness timed out after %ds", SUBPROCESS_TIMEOUT)
-        return jsonify({'error': f'Analysis timed out ({SUBPROCESS_TIMEOUT}s limit)'}), 504
+    except subprocess.TimeoutExpired as e:
+        log.error("Harness timed out after %ds", e.timeout)
+        return jsonify({'error': f'Analysis timed out ({int(e.timeout)}s limit). Try splitting the file into smaller parts.'}), 504
 
-    except Exception as e:
+    except UnreadableCapture as e:
+        return jsonify({'error': str(e)}), 400
+
+    except (gzip.BadGzipFile, EOFError):
+        return jsonify({'error': 'This .gz file is damaged or incomplete.'}), 400
+
+    except OSError as e:
+        # Windows reports a file its antivirus has locked away as "invalid argument"
+        if ON_WINDOWS and (e.errno == 22 or getattr(e, 'winerror', None) == 225):
+            log.warning("Antivirus blocked a file during analysis (id=%s)", request_id)
+            return jsonify({'error': "This computer's antivirus blocked the file, usually because it contains real "
+                                     "attack commands. It was not analysed. Try OmniLog on a separate analysis machine."}), 422
         log.exception("Upload handler error")
-        return jsonify({'error': str(e)}), 500
+        return jsonify({'error': 'The analysis failed. Details are in the server log.'}), 500
+
+    except Exception:
+        log.exception("Upload handler error")
+        return jsonify({'error': 'The analysis failed. Details are in the server log.'}), 500
 
     finally:
         shutil.rmtree(temp_dir, ignore_errors=True)
@@ -1020,6 +1120,9 @@ def delete_threat_intel(ip_addr):
     return jsonify({'success': True, 'message': f'{ip_addr} removed'})
 
 
+_run_cache: dict = {}  # report path -> (modified time, summary row)
+
+
 @app.route('/reports', methods=['GET'])
 def list_reports():
     """List all past analysis runs."""
@@ -1029,16 +1132,22 @@ def list_reports():
             continue
         fpath = os.path.join(REPORTS_DIR, fname)
         try:
+            stamp = os.stat(fpath).st_mtime_ns
+            if _run_cache.get(fpath, (None,))[0] == stamp:
+                runs.append(_run_cache[fpath][1])
+                continue
             with open(fpath, 'r', encoding='utf-8') as f:
                 data = json.load(f)
-            runs.append({
+            row = {
                 'id': fname.replace('.json', ''),
                 'timestamp': data.get('timestamp', ''),
                 'mode': data.get('mode', ''),
                 'alert_count': len(data.get('alerts', [])),
                 'rule_name': data.get('rule_name', ''),
                 'file': data.get('coverage', {}).get('file', ''),
-            })
+            }
+            _run_cache[fpath] = (stamp, row)
+            runs.append(row)
         except (json.JSONDecodeError, OSError):
             continue
     return jsonify(runs), 200
@@ -1055,6 +1164,11 @@ def get_report(report_id):
         return jsonify(json.load(f)), 200
 
 
+def listen_address(key):
+    """Without a key anyone who can connect can read reports, so stay on this computer."""
+    return '0.0.0.0' if key else '127.0.0.1'
+
+
 if __name__ == '__main__':
     log.info("OmniLog API starting on port %d", API_PORT)
-    app.run(host='0.0.0.0', port=API_PORT, debug=False)
+    app.run(host=os.getenv('API_HOST') or listen_address(API_KEY), port=API_PORT, debug=False)

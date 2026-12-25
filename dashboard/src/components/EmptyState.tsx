@@ -13,7 +13,7 @@ export function EmptyState({
     <section className="empty-state">
       <h2>{title}</h2>
       <p>{description}</p>
-      {action && <div style={{ marginTop: 12 }}>{action}</div>}
+      {action}
     </section>
   )
 }

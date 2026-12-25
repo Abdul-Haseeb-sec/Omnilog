@@ -46,7 +46,7 @@ Drop in a packet capture or log file and see what happened. OmniLog parses raw c
                                    │ - Malware signatures   ├────────────►│ Victim / Attacker     │
                                    │ - Second-pass checks   │             │ Timeline & Coverage   │
                                    │ - Context extraction   │             │ Alerts, Sources,      │
-                                   │ - Threat intel lookup  │             │ Detections, Intel,    │
+                                   │ - Threat intel lookup  │             │ Detections, Addresses,│
                                    └───────────┬────────────┘             │ History, CSV/JSON     │
                                                │                          └───────────────────────┘
                                    threat_intel.json  reports/
@@ -58,14 +58,14 @@ Drop in a packet capture or log file and see what happened. OmniLog parses raw c
 1. **Upload and safety checks** (`POST /upload`): rejects files exceeding `MAX_UPLOAD_MB` (default `500 MB`) on the client and server, sanitizes filenames, rejects unsupported binaries (including raw `.evtx` — export as XML from Event Viewer), and guards `.gz` decompression against zip-bomb expansion (`2x MAX_UPLOAD_MB`).
 2. **Native parsing**:
    - **Packet captures** (`dpkt`): Ethernet (`DLT_EN10MB`), Linux cooked capture (`DLT_LINUX_SLL`), and Raw IP (`DLT_RAW`), IPv4 and IPv6. Extracts TCP SYN, HTTP requests/responses, DNS responses, TCP payload volumes, DHCP hostnames, NTLM/Kerberos/LDAP identity metadata, and malware beacons.
-   - **Text and structured logs**: Zeek TSV, JSON/JSONL, Suricata `eve.json`, syslog, Apache/Nginx access logs, CSV, Windows Event XML, and plain text.
+   - **Text and structured logs**: Zeek TSV, JSON/JSONL, Suricata `eve.json`, syslog, Apache/Nginx access logs, Apache error logs, CSV, Windows Event XML and JSON, and plain text.
 3. **Two-pass detection** (`validation/test_harness.py` + `validation/extra_detectors.py`):
-   - First pass: streaming cumulative detection using YAML rules in `detections/` plus malware signatures (`detections/malware_signatures.json`). Strong signatures are evaluated before weak ones, and `Weak Heuristic` matches are excluded from raising malware alerts.
-   - Second pass: narrow behavioral and signature checks (compromised logins, password sprays, web attacks, reverse shells, credential dumping, Windows audit events, DNS tunnelling) that retain the exact evidence lines behind each alert.
+   - First pass: streaming cumulative detection using YAML rules in `detections/` plus malware signatures (`detections/malware_signatures.json`). 19 signatures cover 18 malware families.
+   - Second pass: narrow behavioral and signature checks (compromised logins, password sprays, web attacks, reverse shells, credential dumping, Windows audit events, DNS tunnelling, regular check-ins, Suricata alerts) that retain the exact evidence lines behind each alert. Text hidden with SQL comments, Log4j lookups, base64, shell variables, empty quotes or carets is put back together before it is checked.
    - Post-pass correlation: port scans (with target IP or `"N hosts"`), distributed SSH attacks, and large outbound transfers.
 4. **Accuracy safeguards**:
    - **Local-only MAC attribution**: keeps a MAC address only when it maps to a single IP, the IP maps to a single MAC, and (when a capture contains multi-host IPv4 `/24` subnets) the IP belongs to an inferred local subnet. Shared gateway MACs are dropped without relying on Python's `is_private`.
-   - **Incomplete-check honesty**: the dashboard never renders a green "clean" state if upload/analysis failed, if records were skipped (`used < read`), or if a file was read only as `Plain text`.
+   - **Incomplete-check honesty**: the dashboard never renders a green "clean" state if upload/analysis failed, if records or packets were skipped (`used < read`), if a capture was cut short, or if a file was read only as `Plain text`.
 5. **Threat intelligence enrichment**: manual tags (`threat_intel.json`) → local cache → AbuseIPDB (if `ABUSEIPDB_API_KEY` is set) → AlienVault OTX (free, no key). Every verdict displays its source.
 6. **Human-in-the-loop persistence**: mark any IP address malicious or safe from the dashboard; tags persist atomically and apply to all future analyses.
 
@@ -77,9 +77,9 @@ Drop in a packet capture or log file and see what happened. OmniLog parses raw c
 | --- | --- |
 | Packet captures | `.pcap`, `.pcapng`, `.cap` (Ethernet, Linux SLL, Raw IP; IPv4 & IPv6) |
 | Compressed files | `.gz` (including `.pcap.gz`, `.pcapng.gz`, `.cap.gz`, `.log.gz`) |
-| Windows Event Logs | `.xml` exported from Event Viewer (binary `.evtx` is rejected with instructions) |
+| Windows Event Logs | `.xml` exported from Event Viewer, or JSON from NXLog, Winlogbeat or `evtx_dump`, Sysmon included (binary `.evtx` is rejected with instructions) |
 | Structured logs | Zeek TSV (`.log`), JSON/JSONL (`.json`, `.jsonl`), Suricata `eve.json`, `.csv`, `.tsv` |
-| Text logs | syslog, Apache/Nginx access logs, shell history, `.txt` (signature checks only) |
+| Text logs | syslog, Apache/Nginx access logs, Apache error logs, shell history, `.txt` (signature checks only) |
 
 Default maximum upload size: **500 MB** (`MAX_UPLOAD_MB`).
 
@@ -90,7 +90,7 @@ Default maximum upload size: **500 MB** (`MAX_UPLOAD_MB`).
 ### Prerequisites
 
 - Python 3.11+ (tested on 3.11 and 3.12)
-- Node.js 20+ and npm
+- Node.js 22.12+ and npm (24 LTS recommended)
 
 ### 1. Install dependencies
 
@@ -133,8 +133,8 @@ npm run dev
 
 1. Open `http://localhost:5173`.
 2. Drop a capture/log file onto the upload area, click **Choose file**, or click **Try sample auth log**.
-3. Review the answer-first **Overview** (status banner, Victim and Attacker cards with per-value copy buttons, **Copy incident summary**, alert timeline, and capture coverage).
-4. Use **Alerts**, **Sources**, **Detections**, **Intel**, and **History** to inspect evidence, tag IPs, and reload prior reports.
+3. Review the answer-first **Overview** (alert totals, a timeline with one lane per detection, victim and attacker details with copy buttons, **Copy incident summary**, and how much of the file was read).
+4. Use **Alerts**, **Sources**, **Detections**, **History**, and **Addresses** to inspect evidence, tag IPs, and reload prior reports.
 5. Export results anytime via **Export → CSV** or **Export → JSON**.
 
 ---
@@ -143,18 +143,41 @@ npm run dev
 
 ### Docker Compose (recommended)
 
-Pre-create persistent host files on Linux to avoid Docker creating directories for bind mounts:
-
 ```bash
 cp .env.example .env
-# Set a strong API_KEY in .env before exposing externally
-touch threat_intel.json
-mkdir -p reports
 docker compose up -d --build
 ```
 
-- Dashboard: `http://localhost:5173`
-- API: `http://localhost:5000`
+Open `http://localhost:5173`. nginx serves the dashboard and passes `/api/` to the server, so there is one address and no CORS setup. The API is also on `http://localhost:5000` for scripts on the same machine.
+
+By default only the machine running Docker can connect. **To let other people in:**
+
+1. Set a strong key in `.env`, for example `API_KEY=` followed by the output of `openssl rand -hex 32`.
+2. Put HTTPS in front. With [Caddy](https://caddyserver.com/docs/quick-starts/reverse-proxy) on the same machine, this `Caddyfile` is enough, and Caddy gets the certificate itself:
+
+   ```text
+   omnilog.example.com {
+       reverse_proxy 127.0.0.1:5173
+   }
+   ```
+
+   On a trusted private network you can skip this and set `OMNILOG_BIND=0.0.0.0` in `.env` instead. The key and your logs then travel unencrypted. OmniLog refuses to start this way without an `API_KEY`.
+3. Run `docker compose up -d --build` again.
+
+Everyone shares one key, so everyone who has it sees the same reports. Behind a second proxy such as Caddy, the limit of 10 uploads a minute is shared by all visitors.
+
+Saved IP tags and report history live in the `omnilog-data` volume. If you set `API_KEY`, enter the same key once under **Settings** in the dashboard.
+
+**Upgrading from 2.0.0:** tags and reports used to live next to `docker-compose.yml`. Copy them into the volume once, after starting the new version:
+
+```bash
+docker compose cp threat_intel.json backend:/app/data/
+docker compose cp reports backend:/app/data/
+docker compose exec -u root backend chown -R user:user /app/data
+docker compose restart backend
+```
+
+Also remove `VITE_API_URL` from `.env` if you set it. The dashboard no longer needs it.
 
 ### Gunicorn (standalone API)
 
@@ -171,13 +194,18 @@ export OMNILOG_PROD=1
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `API_KEY` | *(empty)* | Enables `X-API-Key` authentication on `/upload`, `/mark_intel`, `/threat_intel`, and `/reports`. Required for production. |
-| `VITE_API_KEY` | *(empty)* | Optional frontend default for `X-API-Key` (users can also set it in **Settings**). |
-| `VITE_API_URL` | `http://localhost:5000` (dev) | Backend API base URL for the dashboard. |
+| `VITE_API_KEY` | *(empty)* | Local development only. It is built into public JavaScript, so anyone who opens the dashboard can read it. Use **Settings** instead. |
+| `VITE_API_URL` | `http://localhost:5000` (dev), `/api` (Docker) | Where the browser finds the API. If the Docker dashboard should use another address, also set `DASHBOARD_CONNECT_SRC` to it. |
+| `OMNILOG_BIND` | `127.0.0.1` | Docker Compose only: address the dashboard listens on. `0.0.0.0` opens it to the network and requires `API_KEY`. |
 | `ABUSEIPDB_API_KEY` | *(empty)* | Enables AbuseIPDB lookups; when unset, AlienVault OTX is used. |
 | `API_PORT` | `5000` | Port bound by Flask/Gunicorn. |
+| `API_HOST` | `127.0.0.1` without `API_KEY`, otherwise `0.0.0.0` | Address `python api_server.py` listens on. Without a key it stays on this computer. `run_prod.sh` always listens on every address, so set `API_KEY` there. |
+| `REPUTATION_LOOKUPS` | `1` | Set to `0` to never send IP addresses to AbuseIPDB or AlienVault OTX. |
 | `CORS_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | Comma-separated allowed CORS origins. |
 | `MAX_UPLOAD_MB` | `500` | Maximum upload file size in MB (decompressed `.gz` guard is `2x`). |
-| `SUBPROCESS_TIMEOUT` | `120` | Detection harness execution timeout in seconds. |
+| `SUBPROCESS_TIMEOUT` | `120` | Shortest analysis time limit in seconds. Bigger files get 1.5 seconds per MB, up to 900. |
+| `GUNICORN_TIMEOUT` | `1080` (or `SUBPROCESS_TIMEOUT + 180` if higher) | Seconds before `run_prod.sh` lets Gunicorn stop a slow request. |
+| `OMNILOG_DATA_DIR` | *(project folder)* | Where IP tags, the reputation cache and reports are saved. |
 | `TRUST_PROXY_HEADERS` | *(unset)* | Set to `1` only behind a trusted reverse proxy that overwrites `X-Forwarded-For`. |
 | `OMNILOG_PROD` | *(unset)* | Logs a critical warning if started without `API_KEY`. |
 
@@ -187,32 +215,44 @@ export OMNILOG_PROD=1
 
 ### Rules, Signatures, and Behavioral Checks
 
-| Detection | Severity | MITRE | Source |
+Labels come from `validation/extra_detectors.py`, which the dashboard's **Detections** tab also uses.
+
+| Detection | Severity | MITRE | Notes |
 | --- | --- | --- | --- |
-| Confirmed Malware Signature | Critical | T1071 | `detections/malware_signatures.json` (strong matches prioritized; `Weak Heuristic` suppressed) |
-| Successful login after repeated failures | Critical | T1110 | `validation/extra_detectors.py` (5+ failures then accepted) |
-| Log4Shell (JNDI) attempt | Critical | T1190 | `validation/extra_detectors.py` |
-| Reverse shell command | Critical | T1059 | `validation/extra_detectors.py` |
-| Credential dumping tool | Critical | T1003 | `validation/extra_detectors.py` |
-| Security log cleared (Event 1102) | Critical | T1070.001 | `validation/extra_detectors.py` |
-| Login failures spread across many sources | High | T1110.003 | `validation/extra_detectors.py` (10+ sources) |
-| SQL injection attempt | High | T1190 | `validation/extra_detectors.py` |
-| Path traversal attempt | High | T1190 | `validation/extra_detectors.py` |
-| Download piped into a shell | High | T1105 | `validation/extra_detectors.py` |
-| Encoded PowerShell | High | T1059.001 | `validation/extra_detectors.py` |
-| Possible DNS tunnelling | High | T1071.004 | `validation/extra_detectors.py` |
-| SSH Brute Force | High | T1110.001 | `detections/brute_force.yml` |
-| Distributed SSH Attack | High | T1110.003 | `validation/test_harness.py` |
-| Data Exfiltration (large outbound volume) | High | T1041 | `validation/test_harness.py` |
-| Privilege Escalation | High | T1068 / T1078 | `detections/privilege_escalation.yml` |
-| Cross-site scripting attempt | Medium | T1190 | `validation/extra_detectors.py` |
-| Audit policy changed | Medium | T1562.002 | `validation/extra_detectors.py` |
-| New user account | Medium | T1136 | `validation/extra_detectors.py` |
-| New service installed | Medium | T1543.003 | `validation/extra_detectors.py` |
-| New scheduled task | Medium | T1053.005 | `validation/extra_detectors.py` |
-| Port Scan (multi-port probe) | Medium | T1046 | `validation/test_harness.py` (tracks target IP or `"N hosts"`) |
-| DNS Anomaly (NXDOMAIN / SERVFAIL) | Medium | T1071.004 | `detections/dns_anomaly.yml` |
-| HTTP Error (4xx / 5xx response) | Low | T1595 | `detections/http_error.yml` |
+| Successful login after repeated failures | Critical | T1110 | 5+ failures, then accepted |
+| Log4Shell (JNDI) attempt | Critical | T1190 | |
+| Reverse shell command | Critical | T1059 | |
+| Credential dumping tool | Critical | T1003 | |
+| Security log cleared | Critical | T1070.001 | Event 1102 |
+| Confirmed Malware Signature | Critical | T1071 | 18 families in packet captures, see [Known Limitations](#known-limitations) |
+| Cobalt Strike default pipe | Critical | T1055 | Sysmon events 17 and 18, default names only |
+| Known malware command | Critical | T1218 | Qakbot and Raspberry Robin commands, LokiBot's fixed browser name |
+| Login failures spread across many sources | High | T1110.003 | 10+ sources, or 5 on one account within 10 minutes. Medium for 5 or more outside addresses on one account over any time |
+| SQL injection attempt | High | T1190 | |
+| Path traversal attempt | High | T1190 | |
+| Download piped into a shell | High | T1105 | |
+| Encoded command piped into a shell | High | T1027 | The decoded command is checked too |
+| Encoded PowerShell | High | T1059.001 | |
+| Program read Windows login memory | High | T1003.001 | Sysmon event 10; common Windows and antivirus programs are ignored |
+| Logging or protection turned off | High | T1562 | |
+| Possible DNS tunnelling | High | T1071.004 | |
+| SSH Brute Force (Failed Authentication) | High | T1110.001 | |
+| Repeated failed logins | High | T1110.001 | Includes FTP in captures. 5+ on one account in a day, or 10+ on any account in an hour |
+| Distributed SSH Attack (Multi-Source) | High | T1110.003 | 5+ sources, or 3 persistent ones |
+| Data Exfiltration (Large Outbound Volume) | High | T1048 | To outside addresses only |
+| Cross-site scripting attempt | Medium | T1190 | |
+| Suricata alert | Medium | — | Priority 1 and 2 alerts in `eve.json` |
+| Audit policy changed | Medium | T1562.002 | |
+| Command run on another computer | Medium | T1047 | |
+| New user account | Medium | T1136 | |
+| New service installed | Medium | T1543.003 | |
+| New scheduled task | Medium | T1053.005 | |
+| Privilege Escalation (sudo/group change) | Medium | T1548 | Low for routine sudo |
+| Port Scan (Multi-Port Probe) | Medium | T1046 | Names the target IP or `"N hosts"` |
+| DNS Anomaly (NXDOMAIN / SERVFAIL) | Medium | T1071.004 | |
+| HTTP Error (4xx/5xx Response) | Low | T1595 | |
+| Regular check-ins to one address | Low | T1071 | 20+ evenly spaced connections to one outside address. Ordinary software does this too |
+| Generic Error / Failure | Low | — | |
 
 > Signature matches indicate an attempt was observed in the log or capture — not that the attempt succeeded.
 
@@ -225,10 +265,11 @@ export OMNILOG_PROD=1
 
 ## API Reference
 
-All routes require the `X-API-Key` header when `API_KEY` is configured on the server.
+All routes except `/health` require the `X-API-Key` header when `API_KEY` is configured on the server.
 
 | Method | Endpoint | Body / Params | Response |
 | --- | --- | --- | --- |
+| `GET` | `/health` | — | Confirms the server is running; for health checks |
 | `POST` | `/upload` | `multipart/form-data`, field `file` | Full analysis report JSON (`alerts`, `checks`, `coverage`, `request_id`, `pcap_stats` for PCAP) |
 | `POST` | `/mark_intel` | `{ "ip": "...", "classification": "TRUE POSITIVE" \| "FALSE POSITIVE" }` | Confirmation JSON; persists to `threat_intel.json` |
 | `GET` | `/threat_intel` | — | Map of saved IPs to `{ classification, source }` |
@@ -236,7 +277,7 @@ All routes require the `X-API-Key` header when `API_KEY` is configured on the se
 | `GET` | `/reports` | — | List of saved runs (`id`, `timestamp`, `mode`, `alert_count`, `rule_name`, `file`) |
 | `GET` | `/reports/<id>` | Path param: report ID | Full saved report JSON |
 
-Common error status codes: `400` (unsupported format, binary `.evtx`, 0 usable events), `401` (missing/invalid `X-API-Key`), `413` (over `MAX_UPLOAD_MB`), `429` (rate limit: 10 uploads/min per IP per worker), `504` (analysis timeout).
+Common error status codes: `400` (unsupported format or capture type, damaged `.gz`, binary `.evtx`, 0 usable events), `401` (missing/invalid `X-API-Key`), `413` (over `MAX_UPLOAD_MB`), `422` (Windows antivirus blocked the file), `429` (rate limit: 10 uploads/min per IP per worker), `504` (analysis timeout).
 
 ---
 
@@ -260,7 +301,7 @@ Context columns are read from `alert.dynamic_context` and left empty when not pr
 pip install pytest
 python -m pytest tests/ -v
 
-# Labelled detection scorecard (20 cases: 15 attacks, 5 benign)
+# Labelled detection scorecard (38 cases: 26 attacks, 12 benign)
 python alarmcheck/run.py
 
 # Frontend lint, type check, and production build
@@ -270,11 +311,23 @@ npx tsc --noEmit
 npm run build
 ```
 
-Latest `alarmcheck/run.py` result: **20/20 labelled cases behaved as expected** (15 attacks caught, 5 benign quiet — including `Zip download errors are not malware`). Known gaps are reported explicitly by the script:
+Latest `alarmcheck/run.py` result: **38/38 labelled cases behaved as expected** (26 attacks caught, 12 benign quiet). Known gaps are reported explicitly by the script:
 
-- Password spray from fewer than 10 sources (e.g., 6 addresses)
-- SQL injection split by inline comments (`UN/**/ION SEL/**/ECT`)
-- Base64-hidden reverse shell commands (`echo ... | base64 -d | bash`)
+- Slow password guessing that uses a new user name and a new address each time
+- A command hidden as hex codes
+
+### Checked against real recordings
+
+OmniLog was also run on 21 public files from [Security-Datasets](https://github.com/OTRF/Security-Datasets), [Zeek's test traces](https://github.com/zeek/zeek) and [Loghub](https://github.com/logpai/loghub). They are not included here.
+
+| Files | Result |
+| --- | --- |
+| 10 Windows attack logs | The attack was flagged in all 8 that could be read. Windows antivirus blocked the other 2, so they were not analysed. |
+| 2 password-guessing captures (FTP, SSH) | Both flagged |
+| 2 Linux login logs from internet-facing servers | Password guessing flagged from 12 and 40 sources |
+| 7 ordinary captures and logs | 6 quiet; 1 raised a single Low alert for repeated HTTP errors |
+
+**These files were used to improve the detections, so this is not an independent accuracy score.** Expect misses and false alarms on other data.
 
 ---
 
@@ -287,11 +340,11 @@ OmniLog/
 ├── .env.example                     # Configuration template
 ├── Dockerfile                       # Backend container image
 ├── Dockerfile.hf                    # Hugging Face Spaces container image
-├── docker-compose.yml               # Multi-container API + Nginx dashboard stack
+├── docker-compose.yml               # API + nginx dashboard on one address
 ├── render.yaml                      # Render deployment manifest
 ├── run_prod.sh                      # Gunicorn production launcher
 ├── alarmcheck/
-│   └── run.py                       # Labelled detection scorecard (20 cases + known gaps)
+│   └── run.py                       # Labelled detection scorecard (38 cases + known gaps)
 ├── detections/
 │   ├── *.yml                        # YAML/Sigma detection rules
 │   └── malware_signatures.json      # Compiled malware family signatures
@@ -299,15 +352,16 @@ OmniLog/
 │   ├── test_harness.py              # Multi-format parser, engine, MAC filter, intel enrichment
 │   └── extra_detectors.py           # Second-pass signature & behavioral detections
 ├── tests/
+│   ├── test_accuracy.py             # Detection accuracy, capture handling & deployment tests
 │   ├── test_api_server.py           # API endpoint, auth, upload & rate-limit tests
 │   └── test_harness_unit.py         # Parser, rule & enrichment unit tests
 ├── dashboard/
 │   ├── package.json                 # React 19, Vite 8, Geist Variable fonts, oxlint
 │   └── src/
-│       ├── App.tsx                  # App shell, segmented tabs, API & export wiring
+│       ├── App.tsx                  # App shell, navigation, API & export wiring
 │       ├── views.tsx                # Alerts, Sources, Detections views
 │       ├── lib.ts                   # API client, XHR upload progress, incident & CSV helpers
-│       ├── index.css                # Matte light/dark design system
+│       ├── index.css                # Light and dark design tokens and layout
 │       └── components/              # StartScreen, AnalysingScreen, OverviewView, CopyValue, etc.
 ├── lab-setup/                       # Lab topology documentation
 ├── .github/
@@ -348,11 +402,15 @@ OmniLog defaults to unauthenticated `localhost` mode for local triage. Before ex
 ## Known Limitations
 
 - **Heuristics vs. ground truth:** PCAP SSH brute-force detection counts SYN packets to port 22 because SSH payloads are encrypted; it cannot confirm whether login succeeded.
-- **Malware signatures:** signature matching covers ~29 documented families/patterns in `detections/malware_signatures.json` — it is not a universal malware detector. Encrypted C2 without static patterns may go unnoticed.
+- **Malware families it can name in captures:** STRRAT, AsyncRAT, njRAT, NanoCore, Remcos, DarkComet, WarzoneRAT, XWorm, NetSupport RAT, RMS, Emotet, QuasarRAT, Cobalt Strike, RedLine, Lumma, LokiBot, IcedID and Agent Tesla. Qakbot and Raspberry Robin are recognised from Windows command logs.
+- **What it cannot name:** Meterpreter, FormBook, GootLoader, GuLoader, Sliver, Havoc, Snake Keylogger, Astaroth and SmartLoader leave no reliable fixed trace in a log or capture, so they have no signature.
+- **Defaults only:** the Cobalt Strike, Lumma, IcedID and Qakbot checks match default settings or known versions. An attacker who changes them, or encrypts the traffic, is not named. Regular check-ins may still show up as a Low alert.
+- **Tested on built examples:** the malware checks follow published research, but were tested on made-up samples, not on live malware.
 - **Rate limiter scope:** the upload rate limiter (10 requests/min per IP) is stored in memory per Gunicorn worker. Use a reverse proxy for global rate limiting.
 - **Binary `.evtx`:** not supported directly; export logs as XML from Windows Event Viewer first.
 - **AlarmCheck corpus:** `alarmcheck/run.py` tests small synthetic cases, not full real-world enterprise traffic.
-- **Dashboard Step 3:** the Start, Analysing, and Overview screens are redesigned; virtualisation/polish for large Alerts lists and Evidence tables is tracked as the next UI milestone.
+- **Antivirus on Windows:** logs containing real attack commands may be blocked by antivirus before OmniLog can read them. Analyse those on a separate machine.
+- **Investigation aid, not a guarantee:** "No threats found" means these checks found nothing. It does not prove a file is safe.
 
 ---
 

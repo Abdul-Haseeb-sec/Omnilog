@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import type { Alert, Report } from '../lib'
 import {
   SEVERITIES,
@@ -5,70 +6,126 @@ import {
   buildIncidentSummary,
   extractIncident,
   sev,
+  skippedText,
   title,
   when,
 } from '../lib'
 import { CopyButton, CopyField } from './CopyValue'
 import { CleanBadge, IncompleteBadge, StatusBadge } from './StatusBadge'
 
-function AlertTimeline({ alerts, open }: { alerts: Alert[]; open: (a: Alert) => void }) {
-  const timed = alerts.filter(a => a.time_known !== false && a.window_start)
-  if (!timed.length) {
+interface Group {
+  name: string
+  alerts: Alert[]
+  start: number
+  end: number
+  events: number
+}
+
+/** One row per detection, so forty guessers read as one line instead of forty. */
+function groupAlerts(alerts: Alert[]): Group[] {
+  const groups = new Map<string, Group>()
+  for (const a of alerts) {
+    const start = Date.parse(a.window_start)
+    if (a.time_known === false || !Number.isFinite(start)) continue
+    const end = Math.max(Date.parse(a.window_end) || start, start)
+    const g = groups.get(title(a))
+    if (g) {
+      g.alerts.push(a)
+      g.start = Math.min(g.start, start)
+      g.end = Math.max(g.end, end)
+      g.events += a.event_count
+    } else {
+      groups.set(title(a), { name: title(a), alerts: [a], start, end, events: a.event_count })
+    }
+  }
+  return [...groups.values()]
+}
+
+/** When the recorded events happened, thinned to what a lane can show. */
+function eventMarks(g: Group): number[] {
+  const step = Math.max(1, (g.end - g.start) / 150)
+  const seen = new Map<number, number>([[0, g.start]])
+  for (const a of g.alerts) {
+    for (const e of a.raw_logs ?? []) {
+      const n = Number(e.ts)
+      const ms = Number.isFinite(n) ? n * 1000 : Date.parse(String(e.ts))
+      if (ms >= g.start && ms <= g.end) seen.set(Math.round((ms - g.start) / step), ms)
+    }
+  }
+  return [...new Set([...seen.values(), g.end])]
+}
+
+function AlertTimeline({ alerts, open }: { alerts: Alert[]; open: (a: Alert, query?: string) => void }) {
+  const groups = useMemo(() => groupAlerts(alerts), [alerts])
+  if (!groups.length) {
     return <p className="t-13 muted">These records carry no timestamps, so no timeline can be drawn.</p>
   }
 
-  const starts = timed.map(a => Date.parse(a.window_start)).filter(Number.isFinite)
-  const ends = timed.map(a => Date.parse(a.window_end || a.window_start)).filter(Number.isFinite)
-  if (!starts.length) {
-    return <p className="t-13 muted">These records carry no valid timestamps, so no timeline can be drawn.</p>
+  const min = groups.reduce((n, g) => Math.min(n, g.start), Infinity)
+  const max = groups.reduce((n, g) => Math.max(n, g.end), min + 1000)
+  const span = max - min
+  const at = (ms: number) => Math.min(100, Math.max(0, ((ms - min) / span) * 100))
+  const label = (ms: number) => {
+    const text = when(new Date(ms).toISOString(), true)
+    return span > 36 * 3600e3 ? text.slice(5, 16) : text.slice(11, 19)
   }
 
-  const min = Math.min(...starts)
-  const max = Math.max(...ends, min + 1000)
-  const span = Math.max(max - min, 1000)
-  const shown = timed.slice(0, 12)
-
   return (
-    <div>
-      <div className="timeline-list">
-        {shown.map((a, i) => {
-          const s = Date.parse(a.window_start)
-          const e = Date.parse(a.window_end || a.window_start)
-          const left = ((s - min) / span) * 100
-          const width = ((Math.max(e, s) - s) / span) * 100
-          return (
-            <button key={`${a.source_ip}-${i}`} type="button" className="timeline-row" onClick={() => open(a)}>
-              <span className="timeline-label">
-                <strong>{title(a)}</strong>
-                <span className="mono">{a.source_ip}</span>
-              </span>
-              <span className="timeline-track" aria-hidden="true">
-                <span className="timeline-rail" />
-                <span
-                  className={`timeline-bar bar-${sev(a)}`}
-                  style={{
-                    left: `min(${left}%, calc(100% - 8px))`,
-                    width: `max(8px, ${width}%)`,
-                  }}
-                />
-              </span>
-              <span className="timeline-count">
-                {a.event_count.toLocaleString()} {a.event_count === 1 ? 'event' : 'events'}
-              </span>
-            </button>
-          )
-        })}
+    <div className="lanes">
+      <div className="lane-axis mono" aria-hidden="true">
+        <span>{when(new Date(min).toISOString()).slice(0, 10)} UTC</span>
+        <span className="lane-ticks">
+          {[0, 0.25, 0.5, 0.75, 1].map(f => (
+            <span key={f}>{label(min + span * f)}</span>
+          ))}
+        </span>
+        <span />
       </div>
-      <div className="timeline-axis mono">
-        <span>{when(new Date(min).toISOString())}</span>
-        <span>{when(new Date(min + span).toISOString())} UTC</span>
-      </div>
-      {timed.length > shown.length && (
-        <p className="t-13 muted" style={{ marginTop: 12 }}>
-          Showing the {shown.length} highest-severity alerts of {timed.length.toLocaleString()}. Every row is in Alerts.
-        </p>
-      )}
+      {groups.map(g => {
+        const first = g.alerts[0]
+        const sources = new Set(g.alerts.map(a => a.source_ip)).size
+        return (
+          <button
+            key={g.name}
+            type="button"
+            className="lane"
+            onClick={() => open(first, g.alerts.length > 1 ? g.name : '')}
+          >
+            <span className="lane-label">
+              <strong>{g.name}</strong>
+              <span className="lane-meta">
+                <StatusBadge level={sev(first)} />
+                <span className="mono">{sources === 1 ? first.source_ip : `${sources.toLocaleString()} sources`}</span>
+              </span>
+            </span>
+            <span className={`lane-track sev-${sev(first)}`} aria-hidden="true">
+              <span className="lane-range" style={{ left: `${at(g.start)}%`, right: `${100 - at(g.end)}%` }} />
+              {eventMarks(g).map(ms => (
+                <span key={ms} className="lane-mark" style={{ left: `${at(ms)}%` }} />
+              ))}
+            </span>
+            <span className="lane-count mono">
+              {g.events.toLocaleString()} <span>{g.events === 1 ? 'event' : 'events'}</span>
+            </span>
+          </button>
+        )
+      })}
     </div>
+  )
+}
+
+/** Only what the file told us; everything it did not is named once, not row by row. */
+function Fields({ fields }: { fields: [label: string, value: string | null, mono?: boolean][] }) {
+  const missing = fields.filter(([, v]) => !v?.toString().trim()).map(([label]) => label)
+  return (
+    <>
+      <dl className="field-list">
+        {fields.filter(([label]) => !missing.includes(label)).map(([label, value, mono]) => (
+          <CopyField key={label} label={label} value={value} mono={mono} />
+        ))}
+      </dl>
+      {missing.length > 0 && <p className="t-13 muted fields-note">Not in this file: {missing.join(', ')}</p>}
+    </>
   )
 }
 
@@ -77,17 +134,11 @@ export function OverviewView({
   open,
 }: {
   report: Report
-  open: (a: Alert) => void
+  open: (a: Alert, query?: string) => void
 }) {
-  const summary = extractIncident(report)
-  const { primary, highestSeverity, counts, incomplete, skipped, plainText, victim, attacker } = summary
+  const summary = useMemo(() => extractIncident(report), [report])
+  const { primary, highestSeverity, counts, incomplete, skipped, plainText, victim, attacker, otherAttackers } = summary
   const cov = report.coverage
-
-  const bannerTone = highestSeverity
-    ? `is-${highestSeverity}`
-    : incomplete
-      ? 'is-incomplete'
-      : 'is-ok'
 
   const headline = highestSeverity
     ? `${report.alerts.length.toLocaleString()} ${report.alerts.length === 1 ? 'alert' : 'alerts'} found`
@@ -95,23 +146,17 @@ export function OverviewView({
       ? 'Incomplete check'
       : 'No threats found by these checks'
 
-  const incidentText = buildIncidentSummary(report)
+  const incidentText = useMemo(() => buildIncidentSummary(report), [report])
 
   return (
-    <div className="overview-stack">
-      <section className={`verdict-banner ${bannerTone}`} aria-label="Analysis verdict">
+    <div className="overview">
+      <section className="verdict" aria-label="Analysis verdict">
         <div className="verdict-main">
           <div className="verdict-headline">
-            {highestSeverity ? (
-              <StatusBadge level={highestSeverity} />
-            ) : incomplete ? (
-              <IncompleteBadge />
-            ) : (
-              <CleanBadge />
-            )}
-            {highestSeverity && incomplete && <IncompleteBadge />}
+            <h1>{headline}</h1>
+            {!highestSeverity && !incomplete && <CleanBadge />}
+            {incomplete && <IncompleteBadge />}
           </div>
-          <h1>{headline}</h1>
           <p className="verdict-sub">
             {primary ? (
               <>
@@ -125,22 +170,13 @@ export function OverviewView({
             ) : incomplete ? (
               plainText
                 ? 'This file was read as plain text, so only signature checks could run. Upload a structured log or packet capture for full analysis.'
-                : `${skipped.toLocaleString()} ${skipped === 1 ? 'line was' : 'lines were'} not understood and could not be checked.`
+                : skipped > 0
+                  ? `${skippedText(skipped, cov?.format)} not understood and could not be checked.`
+                  : 'The capture ends part way through a packet, so anything after that point is missing.'
             ) : (
               'See Detections for the exact checks that ran against this file.'
             )}
           </p>
-          {report.alerts.length > 0 && (
-            <div className="verdict-counts">
-              {SEVERITIES.map(s => (
-                <span key={s} className="verdict-count-item">
-                  <span className="status-dot" style={{ background: `var(--st-${s})` }} aria-hidden="true" />
-                  <strong>{counts[s].toLocaleString()}</strong>
-                  <span>{SEV_LABEL[s]}</span>
-                </span>
-              ))}
-            </div>
-          )}
         </div>
         <CopyButton
           text={incidentText}
@@ -148,63 +184,89 @@ export function OverviewView({
           copiedLabel="Summary copied"
           className="btn"
         />
+        {report.alerts.length > 0 && (
+          <div className="tally">
+            <div className="tally-bar" aria-hidden="true">
+              {SEVERITIES.filter(s => counts[s]).map(s => (
+                <span key={s} className={`sev-${s}`} style={{ flexGrow: counts[s] }} />
+              ))}
+            </div>
+            <ul>
+              {SEVERITIES.map(s => (
+                <li key={s} className={`sev-${s}${counts[s] ? '' : ' none'}`}>
+                  <strong>{counts[s].toLocaleString()}</strong> {SEV_LABEL[s]}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </section>
 
-      <div className="actors-grid">
-        <section className="panel" aria-label="Victim details">
-          <div className="section-head">
-            <h2>Victim</h2>
-            <p>Host and account from alert context</p>
-          </div>
-          <dl className="field-list">
-            <CopyField label="IP" value={victim.ip} mono />
-            <CopyField label="MAC" value={victim.mac} mono />
-            <CopyField label="Host name" value={victim.hostName} />
-            <CopyField label="User account" value={victim.userAccount} />
-            <CopyField label="Full name" value={victim.fullName} />
-          </dl>
-        </section>
-
-        <section className="panel" aria-label="Attacker details">
-          <div className="section-head">
-            <h2>Attacker</h2>
-            <p>Malware and command server</p>
-          </div>
-          <dl className="field-list">
-            <CopyField label="Malware name" value={attacker.malware} />
-            <CopyField label="C2 IP" value={attacker.c2Ip} mono />
-            <CopyField label="C2 port" value={attacker.c2Port} mono />
-          </dl>
-        </section>
-      </div>
-
       {report.alerts.length > 0 && (
-        <section className="panel" aria-label="Timeline of alerts">
+        <section className="panel timeline" aria-label="What happened">
           <div className="section-head">
-            <h2>Timeline of alerts</h2>
-            <p>Select a row to open full evidence</p>
+            <h2>What happened</h2>
+            <p>Each mark is a recorded event. Select a row for the evidence.</p>
           </div>
           <AlertTimeline alerts={report.alerts} open={open} />
         </section>
       )}
 
+      <div className="facts">
+        <section className="panel" aria-label="Victim details">
+          <div className="section-head">
+            <h2>Victim</h2>
+            <p>Who was affected</p>
+          </div>
+          <Fields
+            fields={[
+              ['IP', victim.ip, true],
+              ['MAC', victim.mac, true],
+              ['Host name', victim.hostName],
+              ['User account', victim.userAccount],
+              ['Full name', victim.fullName],
+            ]}
+          />
+        </section>
+
+        <section className="panel" aria-label="Attacker details">
+          <div className="section-head">
+            <h2>Attacker</h2>
+            <p>Where it came from</p>
+          </div>
+          <Fields
+            fields={[
+              ['IP', attacker.ip, true],
+              ['Malware name', attacker.malware],
+              ['C2 IP', attacker.c2Ip, true],
+              ['C2 port', attacker.c2Port, true],
+            ]}
+          />
+          {otherAttackers > 0 && (
+            <p className="t-13 muted fields-note">
+              This is the most serious one. {otherAttackers.toLocaleString()} more{' '}
+              {otherAttackers === 1 ? 'source' : 'sources'} did the same; see Sources.
+            </p>
+          )}
+        </section>
       {cov && (
         <section className="panel" aria-label="File coverage">
           <div className="section-head">
             <h2>What was read</h2>
+            <p>How much of the file was checked</p>
           </div>
           <dl className="coverage-grid">
             <div className="coverage-item">
               <dt>File</dt>
-              <dd className="mono t-13">{cov.file}</dd>
+              <dd className="mono">{cov.file}</dd>
             </div>
             <div className="coverage-item">
               <dt>Format</dt>
               <dd>{cov.format}</dd>
             </div>
             <div className="coverage-item">
-              <dt>{cov.used == null ? 'Packets read' : 'Records understood'}</dt>
-              <dd className="mono t-13">
+              <dt>{cov.format !== 'Packet capture' ? 'Records understood' : cov.used == null ? 'Packets read' : 'Packets understood'}</dt>
+              <dd className="mono">
                 {(cov.used ?? cov.read ?? 0).toLocaleString()}
                 {cov.used != null && cov.read != null && ` of ${cov.read.toLocaleString()}`}
               </dd>
@@ -212,7 +274,12 @@ export function OverviewView({
           </dl>
           {skipped > 0 && (
             <p className="coverage-notice">
-              Incomplete check: {skipped.toLocaleString()} {skipped === 1 ? 'line was' : 'lines were'} not understood and {skipped === 1 ? 'was' : 'were'} not checked.
+              Incomplete check: {skippedText(skipped, cov.format)} not understood and could not be checked.
+            </p>
+          )}
+          {cov.truncated && (
+            <p className="coverage-notice">
+              Incomplete check: the capture ends part way through a packet. Everything before that point was checked.
             </p>
           )}
           {plainText && (
@@ -222,6 +289,7 @@ export function OverviewView({
           )}
         </section>
       )}
+      </div>
     </div>
   )
 }

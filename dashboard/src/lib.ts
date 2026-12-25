@@ -20,9 +20,12 @@ export interface Alert {
   raw_logs?: Record<string, unknown>[]
   intel_details?: Record<string, unknown>
   dynamic_context?: Record<string, unknown>
+  victim?: { ip?: string; mac?: string; host?: string; user?: string; name?: string }
+  attacker?: { ip?: string }
 }
 
 export interface Check {
+  id?: string
   name: string
   severity: Severity
   mitre: string
@@ -34,6 +37,7 @@ export interface Coverage {
   format: string
   read: number | null
   used: number | null
+  truncated?: boolean
 }
 
 export interface Report {
@@ -54,6 +58,12 @@ export interface Run {
   rule_name?: string
 }
 
+export interface AlertFilter {
+  query: string
+  level: Severity | 'all'
+}
+export const NO_FILTER: AlertFilter = { query: '', level: 'all' }
+
 export const SEVERITIES: Severity[] = ['critical', 'high', 'medium', 'low']
 export const SEV_LABEL: Record<Severity, string> = {
   critical: 'Critical',
@@ -67,7 +77,6 @@ export const VERDICT_LABEL: Record<Verdict, string> = {
   UNKNOWN: 'Needs review',
 }
 
-export const ACCEPTED_TYPES_TEXT = 'pcap, pcapng, cap, gz, evtx exported as XML, log, json, csv, txt'
 export const MAX_UPLOAD_MB = 500
 export const MAX_UPLOAD_BYTES = MAX_UPLOAD_MB * 1024 * 1024
 export const MISSING = 'Not found in this file'
@@ -122,6 +131,7 @@ export interface UploadProgress {
 export function uploadReport(
   file: File,
   onProgress: (state: UploadProgress) => void,
+  signal?: AbortSignal,
 ): Promise<Report> {
   const key = readKey() || import.meta.env.VITE_API_KEY
   const form = new FormData()
@@ -176,8 +186,9 @@ export function uploadReport(
       reject(new Error('Cannot reach the analysis server. Start it with: python api_server.py'))
     }
     xhr.onabort = () => {
-      reject(new Error('Upload was cancelled.'))
+      reject(new DOMException('Cancelled', 'AbortError'))
     }
+    signal?.addEventListener('abort', () => xhr.abort())
 
     onProgress({ phase: 'uploading', loaded: 0, total: file.size || 1 })
     xhr.send(form)
@@ -198,10 +209,19 @@ export function isIncomplete(report: Report | null, failed = false): boolean {
   const { format, read, used } = report.coverage
   if (format === 'Plain text') return true
   if (used != null && read != null && used < read) return true
+  if (report.coverage.truncated) return true
   return false
 }
 
+/** "3 packets were" / "1 line was", matching what the file is made of. */
+export const skippedText = (n: number, format?: string) => {
+  const unit = format === 'Packet capture' ? 'packet' : 'line'
+  return `${n.toLocaleString()} ${unit}${n === 1 ? ' was' : 's were'}`
+}
+
 export interface IncidentSummary {
+  /** Sources besides the one shown that triggered the same detection */
+  otherAttackers: number
   primary: Alert | null
   highestSeverity: Severity | null
   counts: Record<Severity, number>
@@ -216,6 +236,7 @@ export interface IncidentSummary {
     fullName: string | null
   }
   attacker: {
+    ip: string | null
     malware: string | null
     c2Ip: string | null
     c2Port: string | null
@@ -268,14 +289,25 @@ export function extractIncident(report: Report, failed = false): IncidentSummary
     incomplete: isIncomplete(report, failed),
     skipped,
     plainText,
-    victim: {
+    // Older saved reports have no victim/attacker, only the alert's own context
+    victim: primary?.victim ? {
+      ip: primary.victim.ip ?? null,
+      mac: primary.victim.mac ?? null,
+      hostName: primary.victim.host ?? null,
+      userAccount: primary.victim.user ?? null,
+      fullName: primary.victim.name ?? null,
+    } : {
       ip: primary?.source_ip ?? null,
       mac: primary ? ctxValue(primary, 'MAC Address') : null,
       hostName: primary ? ctxValue(primary, 'Host Name') : null,
       userAccount: primary ? ctxValue(primary, 'Windows User Account', 'Machine Account') : null,
       fullName: primary ? ctxValue(primary, 'Full Name') : null,
     },
+    otherAttackers: primary?.attacker?.ip
+      ? new Set(alerts.filter(a => title(a) === title(primary)).map(a => a.source_ip)).size - 1
+      : 0,
     attacker: {
+      ip: primary?.attacker?.ip ?? null,
       malware: findAcross(a => ctxValue(a, 'Malware')),
       c2Ip: findAcross(a => ctxValue(a, 'C2 IP')),
       c2Port: findAcross(a => ctxValue(a, 'C2 Port')),
@@ -289,7 +321,7 @@ export function buildIncidentSummary(report: Report): string {
   if (report.coverage?.file) lines.push(`File: ${report.coverage.file} (${report.coverage.format})`)
   if (report.coverage?.read != null) {
     const covLine = report.coverage.used != null
-      ? `Coverage: ${report.coverage.used.toLocaleString()} of ${report.coverage.read.toLocaleString()} records understood`
+      ? `Coverage: ${report.coverage.used.toLocaleString()} of ${report.coverage.read.toLocaleString()} ${report.coverage.format === 'Packet capture' ? 'packets' : 'records'} understood`
       : `Coverage: ${report.coverage.read.toLocaleString()} packets read`
     lines.push(covLine)
   }
@@ -310,6 +342,7 @@ export function buildIncidentSummary(report: Report): string {
 
   lines.push('')
   lines.push('Attacker / C2')
+  lines.push(`  IP: ${s.attacker.ip ?? MISSING}${s.otherAttackers ? ` (and ${s.otherAttackers} other sources)` : ''}`)
   lines.push(`  Malware: ${s.attacker.malware ?? MISSING}`)
   lines.push(`  C2 IP: ${s.attacker.c2Ip ?? MISSING}`)
   lines.push(`  C2 port: ${s.attacker.c2Port ?? MISSING}`)

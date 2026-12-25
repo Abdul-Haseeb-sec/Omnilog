@@ -19,7 +19,7 @@ COPY --chown=user . .
 RUN chmod +x run_prod.sh
 
 # Create persistent storage files/directories
-RUN touch threat_intel.json && mkdir -p reports
+RUN touch threat_intel.json && mkdir -p reports data
 
 # Hugging Face REQUIRES apps to run on port 7860
 EXPOSE 7860

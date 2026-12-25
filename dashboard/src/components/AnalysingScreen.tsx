@@ -4,9 +4,11 @@ import { formatBytes } from '../lib'
 export function AnalysingScreen({
   fileName,
   progress,
+  onCancel,
 }: {
   fileName: string
   progress: UploadProgress
+  onCancel: () => void
 }) {
   const uploading = progress.phase === 'uploading'
   const ratio = progress.total > 0 ? Math.min(1, Math.max(0, progress.loaded / progress.total)) : 0
@@ -31,6 +33,9 @@ export function AnalysingScreen({
             ? `${formatBytes(progress.loaded)} of ${formatBytes(progress.total)}`
             : 'Running checks on the server. Larger captures can take a minute.'}
         </p>
+        <button type="button" className="btn" onClick={onCancel}>
+          Cancel
+        </button>
       </section>
     </div>
   )

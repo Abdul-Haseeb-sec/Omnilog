@@ -5,6 +5,60 @@ All notable changes to OmniLog are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Upgrade note
+- Docker Compose now keeps IP tags and reports in the `omnilog-data` volume. Existing `threat_intel.json` and `reports/` are not moved automatically; see "Upgrading from 2.0.0" in the README.
+- Docker Compose no longer passes `VITE_API_KEY` to the dashboard. Enter the key under **Settings** instead. If you deployed 2.0.0 with it set, change that key: it was readable by anyone who could open the dashboard.
+- Docker Compose now accepts connections from the same machine only. Set `API_KEY` and `OMNILOG_BIND=0.0.0.0`, or put an HTTPS proxy in front, to let others in. Remove `VITE_API_URL` from `.env`.
+- Images built from 2.0.0 contain your `.env` file. Delete them, and change the key if you shared one.
+
+### Added
+- Slow password guessing on one account from 5 or more outside addresses (Medium).
+- Commands hidden with shell variables, empty quotes, `${IFS}` or carets.
+- Signatures for Cobalt Strike, RedLine, Lumma, LokiBot, IcedID and Agent Tesla traffic, Cobalt Strike default pipes, and Qakbot and Raspberry Robin commands.
+- Regular check-ins to one outside address (Low).
+- One address for the dashboard and API in Docker, health checks, security headers and `.dockerignore` files.
+- `OMNILOG_BIND` setting. The server refuses to open to the network without an `API_KEY`.
+- Checks for encoded commands piped into a shell, repeated failed logins outside SSH, and Suricata's own high and medium priority alerts.
+- Detection of SQL injection split by comments, base64-hidden commands, and fast password sprays from 5 or more sources.
+- ISO-dated syslog, wrapped JSON (`{"events": [...]}`), more CSV column names, and more Windows events (4728, 4756, 4698 task content, 7045 path, Sysmon 1).
+- Port scan and large-transfer detection from Zeek connection logs.
+- Attacker IP on the Overview, and a notice when a capture was cut short.
+- `/health` endpoint, `OMNILOG_DATA_DIR` and `GUNICORN_TIMEOUT` settings.
+- Windows event logs in JSON (NXLog, Winlogbeat, `evtx_dump`), Sysmon events 10 and 11, and Apache error logs.
+- Checks for programs reading Windows login memory, logging or protection being turned off, and commands run on another computer.
+- FTP password guessing in packet captures.
+- Dashboard: recent analyses on the first screen, a Cancel button, alert counts on the severity filters, and one timeline row per detection.
+- `API_HOST` and `REPUTATION_LOOKUPS` settings.
+- `tests/test_accuracy.py`, and 18 more scorecard cases (38/38 passing).
+
+### Changed
+- New dashboard design: a navigation sidebar that becomes a rail on tablets and a bottom bar on phones, the open file always named at the top, and an event timeline that marks when each event happened. History and saved addresses open without a report.
+- The 17 malware patterns that were too broad to ever raise an alert are gone, replaced where a specific trace is documented.
+- Docker builds the dashboard with Node.js 24, because Node.js 20 no longer gets security updates. Werkzeug, Vite and other packages updated to fix known vulnerabilities.
+- `python api_server.py` listens only on this computer unless `API_KEY` is set. Set `API_HOST=0.0.0.0` for the old behaviour.
+- Analysis is about twice as fast on large logs, and the time limit grows with the file size.
+- On phones, tables become readable blocks and Alerts shows the list or one alert at a time. Long lists load 100 at a time.
+- SSH alerts from captures need 10 connections in 5 minutes, or 40 in total.
+- Reputation lookups stop after 20 seconds per file.
+- A host with two separate problems now gets an alert for each one.
+- Routine `sudo` is Low, and Windows event 4672 no longer alerts because every administrator login creates one.
+- Large transfers alert only when the data goes to an outside address.
+
+### Fixed
+- The Detections tab showed "None" for nine checks even when they had raised alerts.
+- Files blocked by Windows antivirus caused a 500 error; they now get a clear message.
+- The test suite saved its reports into the real history.
+- Arrow keys no longer change the open alert while you scroll the page.
+- Unsupported or damaged captures returned a 500 error that revealed a server path; they now return a clear 400.
+- Skipped packets were counted but not shown as an incomplete check.
+- Every host was described as a Windows host in the summary.
+- `run_prod.sh` used Gunicorn's 30-second default, shorter than a long analysis.
+- Saving IP tags under Docker Compose, where the file was mounted on its own.
+- Render's health check requested a page that does not exist.
+- The README overstated malware coverage: 12 of the 29 signatures can raise an alert.
+
 ## [2.0.0] - 2026-12-24
 
 ### Added

@@ -15,11 +15,13 @@ COPY . .
 RUN chmod +x run_prod.sh
 
 # Create persistent storage files/directories and set ownership
-RUN touch threat_intel.json && mkdir -p reports && chown -R user:user /app
+RUN mkdir -p reports data && chown -R user:user /app
 
 USER user
 
 EXPOSE 5000
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --start-interval=2s CMD ["python", "-c", "import os,urllib.request as u; u.urlopen('http://127.0.0.1:'+os.getenv('PORT', os.getenv('API_PORT', '5000'))+'/health', timeout=4)"]
 
 # Run the production script using Gunicorn
 CMD ["./run_prod.sh"]

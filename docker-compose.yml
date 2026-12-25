@@ -1,34 +1,49 @@
-version: '3.8'
-
+# Start with: docker compose up -d --build
+# Then open http://localhost:5173. Settings come from .env (copy .env.example).
 services:
   backend:
-    build:
-      context: .
-      dockerfile: Dockerfile
+    build: .
     container_name: omnilog-api
     ports:
-      - "5000:5000"
+      # For scripts on this machine. The dashboard reaches the API through nginx.
+      - "127.0.0.1:5000:5000"
     env_file:
       - .env
+    environment:
+      PORT: "5000"
+      OMNILOG_DATA_DIR: /app/data
+      # Only nginx and this machine can reach the server, and nginx sets this header itself
+      TRUST_PROXY_HEADERS: "1"
+      # The server refuses to start if this is open to the network without an API_KEY
+      OMNILOG_BIND: ${OMNILOG_BIND:-127.0.0.1}
     volumes:
-      # Mount persistent storage for Threat Intel and Analysis Reports
-      - ./threat_intel.json:/app/threat_intel.json
-      - ./reports:/app/reports
+      # Saved IP tags, reputation cache and report history
+      - omnilog-data:/app/data
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     restart: unless-stopped
 
   frontend:
     build:
       context: ./dashboard
-      dockerfile: Dockerfile
       args:
-        # Build-time variables injected into the static React bundle
-        # VITE_API_URL defaults to localhost:5000 for local testing
-        VITE_API_URL: ${VITE_API_URL:-http://localhost:5000}
-        VITE_API_KEY: ${API_KEY:-}
+        # Built into public JavaScript, so never put a secret here
+        VITE_API_URL: ${VITE_API_URL:-/api}
     container_name: omnilog-dashboard
+    environment:
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-500}
+      DASHBOARD_CONNECT_SRC: ${DASHBOARD_CONNECT_SRC:-}
     ports:
-      # Map host port 5173 to container Nginx port 80
-      - "5173:80"
+      # This machine only. To let others in, set API_KEY and OMNILOG_BIND=0.0.0.0 in .env
+      - "${OMNILOG_BIND:-127.0.0.1}:5173:80"
+    security_opt:
+      - no-new-privileges:true
     restart: unless-stopped
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
+
+volumes:
+  omnilog-data:

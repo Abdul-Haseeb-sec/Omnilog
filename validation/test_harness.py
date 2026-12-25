@@ -23,6 +23,7 @@ import urllib.request
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone, timedelta
 import collections
+import functools
 from collections import deque
 import glob
 import yaml
@@ -48,8 +49,12 @@ log = logging.getLogger("harness")
 ABUSEIPDB_KEY = os.getenv("ABUSEIPDB_API_KEY", "").strip()
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__)) if '__file__' in dir() else os.getcwd()
 HARNESS_DIR = os.path.dirname(SCRIPT_DIR) if os.path.basename(SCRIPT_DIR) == 'validation' else SCRIPT_DIR
-INTEL_CACHE_FILE = os.path.join(HARNESS_DIR, "intel_cache.json")
+DATA_DIR = os.getenv("OMNILOG_DATA_DIR") or HARNESS_DIR
+INTEL_CACHE_FILE = os.path.join(DATA_DIR, "intel_cache.json")
 CACHE_TTL_HOURS = 24
+
+# How logs write "nothing here"
+EMPTY_VALUES = frozenset({'', '-', '(empty)', 'none', 'null', 'n/a', 'false', 'f', '0'})
 
 # ── Custom Minimal YAML Rule Engine ────────────────────────────────────────────
 
@@ -70,7 +75,7 @@ class DetectionRule:
             val = record.get(field)
             
             if modifier == 'exists':
-                exists = bool(val)
+                exists = str(val if val is not None else '').strip().lower() not in EMPTY_VALUES
                 expected = True if str(v).lower() in ('true', 't', '1', 'yes') else False
                 if exists != expected: return False
                 continue
@@ -144,9 +149,14 @@ def load_yaml_rules():
 load_yaml_rules()
 
 # ── Syslog regex patterns ─────────────────────────────────────────────────────
-SYSLOG_TS = re.compile(r'^(\w{3}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2})\s+(\S+)\s+')
-SYSLOG_FAIL = re.compile(r'Failed (?:password|publickey) for (?:invalid user )?(\S+) from (\S+) port (\d+)')
-SYSLOG_OK = re.compile(r'Accepted (?:password|publickey) for (\S+) from (\S+) port (\d+)')
+SYSLOG_TS = re.compile(r'^(?:<\d+>)?(\w{3}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2})\s+(\S+)\s+')
+# Current rsyslog / journald default: ISO time, host, then "program[pid]:"
+SYSLOG_ISO = re.compile(r'^(?:<\d+>)?(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2}))\s+(\S+)\s+[\w./()-]+(?:\[\d+\])?:\s')
+SYSLOG_FAIL = re.compile(r'Failed (password|publickey|keyboard-interactive\S*|gssapi\S*|hostbased) for (?:invalid user )?(.*?) from (\S+) port (\d+)')
+SYSLOG_OK = re.compile(r'Accepted (?:password|publickey|keyboard-interactive\S*|gssapi\S*|hostbased) for (\S+) from (\S+) port (\d+)')
+SYSLOG_INVALID = re.compile(r'sshd\S*: Invalid user (.*?) from (\S+)')
+SYSLOG_REPEAT = re.compile(r'message repeated (\d+) times: \[')
+SYSLOG_PID = re.compile(r'sshd\S*\[(\d+)\]:')
 SYSLOG_SUDO = re.compile(r'sudo:\s+(\S+)\s+:.*USER=(\S+)\s*;\s*COMMAND=(.*)')
 SYSLOG_SU_FAIL = re.compile(r'su(?:\[\d+\])?:.*(?:FAILED|authentication failure).*for\s+(\S+)', re.IGNORECASE)
 SYSLOG_PAM_FAIL = re.compile(r'sshd.*authentication failure;.*?rhost=(\S+)(?:\s+user=(\S+))?')
@@ -154,6 +164,24 @@ SYSLOG_PAM_FAIL = re.compile(r'sshd.*authentication failure;.*?rhost=(\S+)(?:\s+
 ACCESS_LOG = re.compile(r'^(\S+) \S+ (\S+) \[([^\]]+)\] "(?:(\S+) )?(.*?)(?: HTTP/[\d.]+)?" (\d{3}) \S+(?: "((?:[^"\\]|\\.)*)" "((?:[^"\\]|\\.)*)")?')
 ANY_IP = re.compile(r'(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])')
 ISO_TS = re.compile(r'\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?')
+
+
+@functools.lru_cache(4096)  # busy servers log many lines in the same second
+def _access_time(when):
+    try:
+        return datetime.strptime(when, '%d/%b/%Y:%H:%M:%S %z').timestamp()
+    except ValueError:
+        return None
+
+
+@functools.lru_cache(4096)
+def _bsd_time(text, hour):
+    """Epoch seconds for "Dec 23 10:00:00", which leaves out the year. `hour` keeps the cache fresh."""
+    now = datetime.now(timezone.utc)
+    dt = datetime.strptime(f"{now.year} {text}", "%Y %b %d %H:%M:%S").replace(tzinfo=timezone.utc)
+    if dt > now + timedelta(days=1):  # a future date means last year's log
+        dt = dt.replace(year=now.year - 1)
+    return dt.timestamp()
 
 
 def _parse_access_log(f, counts):
@@ -164,9 +192,8 @@ def _parse_access_log(f, counts):
         if not m:
             continue
         ip, user, when, method, uri, status, referrer, agent = m.groups()
-        try:
-            ts = datetime.strptime(when, '%d/%b/%Y:%H:%M:%S %z').timestamp()
-        except ValueError:
+        ts = _access_time(when)
+        if ts is None:
             continue
         counts[1] += 1
         yield {'ts': str(ts), 'id.orig_h': ip, 'service': 'http', 'method': method or '', 'uri': uri,
@@ -198,278 +225,318 @@ WIN_NS = 'http://schemas.microsoft.com/win/2004/08/events/event'
 
 # ── Format-Specific Parsers ────────────────────────────────────────────────────
 
+def _syslog_time(line):
+    """(epoch seconds, host) of a syslog line in either format, or None."""
+    m = SYSLOG_ISO.match(line)
+    try:
+        if m:
+            return datetime.fromisoformat(m[1].replace('Z', '+00:00')).timestamp(), m[2]
+        m = SYSLOG_TS.match(line)
+        if not m:
+            return None
+        return _bsd_time(m[1], time.time() // 3600), m[2]
+    except ValueError:
+        return None
+
+
 def _parse_syslog(f, counts=None):
-    """Parse syslog / auth.log (RFC 3164 BSD format)."""
-    year = datetime.now().year
+    """Parse syslog / auth.log (RFC 3164 BSD format, or ISO timestamps)."""
+    # sshd can log one attempt on several lines (PAM, "Invalid user", one per key offered).
+    # Hold the vague ones until the same process says what really happened.
+    pending = collections.OrderedDict()
     for line in f:
-        if counts is not None: counts[0] += 1
         line = line.strip()
         if not line:
             continue
-        m = SYSLOG_TS.match(line)
-        if not m:
+        if counts is not None: counts[0] += 1
+        when = _syslog_time(line)
+        if not when:
             continue
-        ts_str, hostname = m.groups()
-        try:
-            dt = datetime.strptime(f"{year} {ts_str}", "%Y %b %d %H:%M:%S")
-            dt = dt.replace(tzinfo=timezone.utc)
-            ts = dt.timestamp()
-        except ValueError:
-            continue
+        if counts is not None: counts[1] += 1
+        ts, hostname = str(when[0]), when[1]
+        pid = SYSLOG_PID.search(line)
+        pid = (hostname, pid[1]) if pid else None
 
-        fail = SYSLOG_FAIL.search(line)
+        def attempt(ip, user, ok=False):
+            return {'ts': ts, 'id.orig_h': ip, 'auth_success': ok, 'username': user or 'unknown',
+                    'service': 'ssh', 'hostname': hostname}
+
+        fail = SYSLOG_FAIL.search(line) if 'Failed ' in line else None
         if fail:
-            user, ip, _ = fail.groups()
-            if counts is not None: counts[1] += 1
-            yield {'ts': str(ts), 'id.orig_h': ip, 'auth_success': False,
-                   'username': user, 'service': 'ssh', 'hostname': hostname}
+            method, user, ip, _ = fail.groups()
+            if method == 'publickey' and pid:
+                pending.setdefault(pid, attempt(ip, user))
+                continue
+            pending.pop(pid, None)
+            repeat = SYSLOG_REPEAT.search(line)
+            for _ in range(min(int(repeat[1]), 1000) if repeat else 1):
+                yield attempt(ip, user)
             continue
 
-        ok = SYSLOG_OK.search(line)
+        ok = SYSLOG_OK.search(line) if 'Accepted ' in line else None
         if ok:
-            user, ip, _ = ok.groups()
-            if counts is not None: counts[1] += 1
-            yield {'ts': str(ts), 'id.orig_h': ip, 'auth_success': True,
-                   'username': user, 'service': 'ssh', 'hostname': hostname}
+            pending.pop(pid, None)
+            yield attempt(ok[2], ok[1], True)
             continue
 
-        sudo = SYSLOG_SUDO.search(line)
+        vague = SYSLOG_INVALID.search(line) if 'Invalid user' in line else None
+        pam_fail = SYSLOG_PAM_FAIL.search(line) if not vague and 'authentication failure;' in line else None
+        if vague or pam_fail:
+            record = attempt(vague[2], vague[1]) if vague else attempt(pam_fail[1], pam_fail[2])
+            if pid:
+                pending.setdefault(pid, record)
+            else:
+                yield record
+            if len(pending) > 10000:
+                yield pending.popitem(last=False)[1]
+            continue
+
+        sudo = SYSLOG_SUDO.search(line) if 'COMMAND=' in line else None
         if sudo:
             invoker, target_user, cmd = sudo.groups()
-            if counts is not None: counts[1] += 1
-            yield {'ts': str(ts), 'id.orig_h': hostname, 'service': 'sudo',
+            yield {'ts': ts, 'id.orig_h': hostname, 'service': 'sudo',
                    'username': invoker, 'target_user': target_user,
                    'command': cmd.strip(), 'hostname': hostname,
                    'event_type': 'privilege_escalation'}
             continue
 
-        su_fail = SYSLOG_SU_FAIL.search(line)
+        su_fail = SYSLOG_SU_FAIL.search(line) if 'fail' in line.lower() else None
         if su_fail:
-            target_user = su_fail.group(1)
-            if counts is not None: counts[1] += 1
-            yield {'ts': str(ts), 'id.orig_h': hostname, 'service': 'su',
-                   'auth_success': False, 'username': target_user,
+            yield {'ts': ts, 'id.orig_h': hostname, 'service': 'su',
+                   'auth_success': False, 'username': su_fail.group(1),
                    'hostname': hostname}
             continue
 
-        pam_fail = SYSLOG_PAM_FAIL.search(line)
-        if pam_fail:
-            ip, user = pam_fail.groups()
-            if counts is not None: counts[1] += 1
-            yield {'ts': str(ts), 'id.orig_h': ip, 'auth_success': False,
-                   'username': user or 'unknown', 'service': 'ssh', 'hostname': hostname}
+        # Anything else still gets the signature checks.
+        yield {'ts': ts, 'id.orig_h': hostname, 'service': 'syslog', 'message': line[:4000], 'hostname': hostname}
+    yield from pending.values()
+
+
+def _windows_record(eid, ts, fields, computer):
+    """One Windows event as a normalised record, or None if no check looks at this event."""
+    def user(value):
+        return str(value or '').rsplit('\\', 1)[-1]  # CORP\\ana and ana are the same person
+
+    workstation = fields.get('WorkstationName', '')
+    hostname = workstation or computer
+    ip = str(fields.get('IpAddress') or fields.get('SourceAddress') or '').removeprefix('::ffff:')
+    if ip in ('-', '::1', '127.0.0.1', ''):
+        ip = '' if workstation == '-' else workstation
+    subject = user(fields.get('SubjectUserName'))
+
+    rec = {'ts': str(ts), 'service': 'windows', 'event_id': eid}
+    if computer:
+        rec['computer'] = computer
+    source = ip or subject or hostname
+
+    # 4625 = failed logon, 4771 = Kerberos pre-auth failed, 4624 = successful logon
+    if eid in ('4625', '4771', '4624'):
+        rec['auth_success'] = eid == '4624'
+        if fields.get('TargetUserName'): rec['username'] = fields['TargetUserName']
+        if workstation: rec['hostname'] = workstation
+        source = ip
+    # 4648 = explicit credential logon (pass-the-hash / runas)
+    elif eid == '4648':
+        rec['event_type'] = 'explicit_credential'
+        if fields.get('TargetServerName'): rec['id.resp_h'] = fields['TargetServerName']
+        source = ip or subject
+    elif eid == '4720':
+        rec['event_type'] = 'account_created'
+        rec['username'] = fields.get('TargetUserName', '')
+        source = subject or ip or hostname
+    # 4728 / 4732 / 4756 = user added to a global / local / universal group
+    elif eid in ('4728', '4732', '4756'):
+        ordinary = fields.get('TargetUserName', '').lower() in ('users', 'none', 'domain users', 'domain computers', 'guests')
+        rec['event_type'] = 'group_membership' if ordinary else 'privilege_escalation'
+        rec['username'] = fields.get('MemberName', fields.get('MemberSid', ''))
+        rec['group'] = fields.get('TargetUserName', '')
+        source = subject or ip or hostname
+    # 4672 = special privileges assigned to new logon. Logged for every admin and
+    # SYSTEM logon, so on its own it is context, not an alert.
+    elif eid == '4672':
+        rec['event_type'] = 'special_logon'
+        rec['username'] = subject
+        source = ip or subject
+    # 4688 = process creation, Sysmon 1 = the same with different field names
+    elif eid == '4688' or (eid == '1' and fields.get('Image')):
+        rec['event_type'] = 'process_creation'
+        rec['process_name'] = fields.get('NewProcessName') or fields.get('Image', '')
+        rec['command_line'] = fields.get('CommandLine', '')
+        rec['username'] = subject or user(fields.get('User'))
+        source = (ip or rec['username'] or hostname) if rec['process_name'] else ''
+    # Sysmon 10 = one program opened another. Only the login-secrets process matters here.
+    elif eid == '10' and str(fields.get('TargetImage', '')).lower().endswith('\\lsass.exe'):
+        rec['event_type'] = 'lsass_opened'
+        rec['process_name'] = fields.get('SourceImage', '')
+        rec['granted_access'] = fields.get('GrantedAccess', '')
+        rec['username'] = user(fields.get('SourceUser'))
+        source = rec['username'] or computer or 'unknown'
+    # Sysmon 17 / 18 = named pipe created / connected to
+    elif eid in ('17', '18') and fields.get('PipeName'):
+        rec['event_type'] = 'pipe_used'
+        rec['process_name'] = fields.get('Image', '')
+        rec['pipe_name'] = fields['PipeName']
+        rec['username'] = user(fields.get('User'))
+        source = rec['username'] or computer or 'unknown'
+    # Sysmon 11 = file created
+    elif eid == '11' and fields.get('TargetFilename'):
+        rec['event_type'] = 'file_created'
+        rec['process_name'] = fields.get('Image', '')
+        rec['file_created'] = fields['TargetFilename']
+        rec['username'] = user(fields.get('User'))
+        source = rec['username'] or computer or 'unknown'
+    # 4697 / 7045 = service installed
+    elif eid in ('4697', '7045'):
+        rec['event_type'] = 'service_installed'
+        rec['service_name'] = fields.get('ServiceName', '')
+        rec['service_path'] = fields.get('ServiceFileName') or fields.get('ImagePath', '')
+        rec['username'] = subject
+    elif eid == '4698':
+        rec['event_type'] = 'scheduled_task_created'
+        rec['task_name'] = fields.get('TaskName', '')
+        rec['command'] = fields.get('TaskContent', '')[:4000]
+        rec['username'] = subject
+    elif eid in ('4740', '4767'):
+        rec['event_type'] = 'account_lockout' if eid == '4740' else 'account_unlocked'
+        rec['username'] = fields.get('TargetUserName', '')
+    # 4719 = audit policy changed, 1102 = security log cleared
+    elif eid in ('4719', '1102'):
+        rec['event_type'] = 'audit_policy_changed' if eid == '4719' else 'audit_log_cleared'
+        rec['username'] = subject
+    # 4104 = PowerShell script block logging
+    elif eid == '4104':
+        rec['event_type'] = 'powershell_script_block'
+        rec['script_block'] = fields.get('ScriptBlockText', '')
+        source = (ip or hostname) if rec['script_block'] else ''
+    # 5140 / 5145 = network share access
+    elif eid in ('5140', '5145'):
+        rec['event_type'] = 'network_share_access'
+        rec['share_name'] = fields.get('ShareName', '')
+        rec['target_name'] = fields.get('RelativeTargetName', '')
+        rec['username'] = subject
+    else:
+        return None
+    if not source:
+        return None
+    rec['id.orig_h'] = source
+    return rec
+
 
 def _parse_windows_xml(filepath, counts=None):
     """Parse Windows Event Log XML exports (Event Viewer → Save All Events As → XML)."""
+    counts = counts if counts is not None else [0, 0]
+    matched = 0
     try:
-        tree = ET.parse(filepath)
-        root = tree.getroot()
+        # One event at a time, so a large export does not have to fit in memory
+        for _, event in ET.iterparse(filepath):
+            if event.tag.rsplit('}', 1)[-1] != 'Event':
+                continue
+            counts[0] += 1
+            ns = event.tag[:-len('Event')]
+            system, edata = event.find(f'{ns}System'), event.find(f'{ns}EventData')
+            if edata is None:
+                edata = event.find(f'{ns}UserData')
+            stamp = system.find(f'{ns}TimeCreated') if system is not None else None
+            eid = (system.findtext(f'{ns}EventID') or '').strip() if system is not None else ''
+            ts = _iso_epoch(stamp.get('SystemTime', '')) if stamp is not None else None
+            if not eid or ts is None:
+                event.clear()
+                continue
+            fields = {d.get('Name') or d.tag.rsplit('}', 1)[-1]: d.text or '' for d in (edata.iter() if edata is not None else ())}
+            rec = _windows_record(eid, ts, fields, system.findtext(f'{ns}Computer') or '')
+            event.clear()
+            counts[1] += 1  # read and understood, even if no check needs this kind of event
+            if rec:
+                matched += 1
+                yield rec
     except ET.ParseError as e:
+        # Keep what came before the damage, and count the rest as one unreadable record
+        counts[0] += 1
         log.error("XML parse error: %s", e)
-        return
 
-    # Auto-detect namespace
-    ns = f'{{{WIN_NS}}}' if root.tag.startswith('{') or any(
-        c.tag.startswith('{') for c in root) else ''
-    if not ns:
-        tag0 = root.tag if root.tag else ''
-        if '{' in tag0:
-            ns = tag0.split('}')[0] + '}'
+    if counts[0] > 0:
+        log.info(f"Parsed XML: {counts[0]} events found, {matched} matched known EventIDs")
 
-    for event in root.iter(f'{ns}Event'):
-        if counts is not None: counts[0] += 1
-        system = event.find(f'{ns}System')
-        edata = event.find(f'{ns}EventData')
-        if system is None:
+
+def _iso_epoch(value):
+    try:
+        text = re.sub(r'(\.\d{6})\d+', r'\1', str(value).strip().replace('Z', '+00:00'))
+        dt = datetime.fromisoformat(text)
+        return (dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)).timestamp()
+    except ValueError:
+        return None
+
+
+def _windows_json(item):
+    """(is a Windows event, normalised record or None) for the common JSON export layouts."""
+    fields, eid, computer, when = None, None, '', None
+    if isinstance(item.get('winlog'), dict):  # Winlogbeat / Elastic Agent
+        log_part = item['winlog']
+        fields, eid, computer = log_part.get('event_data') or {}, log_part.get('event_id'), log_part.get('computer_name')
+        when = item.get('@timestamp')
+    elif isinstance(item.get('Event'), dict) and isinstance(item['Event'].get('System'), dict):  # evtx_dump
+        system = item['Event']['System']
+        fields, eid, computer = item['Event'].get('EventData') or {}, system.get('EventID'), system.get('Computer')
+        created = system.get('TimeCreated') or {}
+        when = (created.get('#attributes') or created).get('SystemTime') if isinstance(created, dict) else created
+    elif 'EventID' in item and any(k in item for k in ('Channel', 'ProviderGuid', 'SourceName', 'SourceModuleType')):  # NXLog and similar
+        fields, eid, computer = item, item['EventID'], item.get('Hostname') or item.get('Computer') or item.get('host')
+        when = item.get('@timestamp') or item.get('TimeCreated') or item.get('EventTime') or item.get('UtcTime')
+    if fields is None or not isinstance(fields, dict):
+        return False, None
+    if isinstance(eid, dict):
+        eid = eid.get('#text')
+    text = {k: v if isinstance(v, str) else '' if v is None else str(v) for k, v in fields.items()}
+    ts = _iso_epoch(when)
+    return True, _windows_record(str(eid), ts if ts is not None else '', text, computer if isinstance(computer, str) else '')
+
+
+APACHE_ERROR = re.compile(r'\[\w{3} (\w{3} +\d+ \d\d:\d\d:\d\d)(?:\.\d+)? (\d{4})\] (.*)')
+APACHE_CLIENT = re.compile(r'\[client ([0-9a-fA-F.:]+?)(?::\d+)?\]')
+APACHE_LOGIN = re.compile(r'\buser ([^\s:]+):? (?:authentication failure|not found|.*password mismatch)', re.I)
+
+
+def _parse_apache_error(f, counts):
+    for line in f:
+        line = line.strip()
+        if not line:
             continue
-
-        eid_el = system.find(f'{ns}EventID')
-        tc_el = system.find(f'{ns}TimeCreated')
-        if eid_el is None or tc_el is None:
+        counts[0] += 1
+        m = APACHE_ERROR.match(line)
+        if not m:
             continue
-
-        eid = eid_el.text or ''
-        ts_str = tc_el.get('SystemTime', '')
-
         try:
-            dt = datetime.fromisoformat(ts_str.rstrip('Z').split('.')[0] + '+00:00')
-            ts = dt.timestamp()
-        except (ValueError, TypeError):
+            ts = datetime.strptime(f'{m[1]} {m[2]}', '%b %d %H:%M:%S %Y').replace(tzinfo=timezone.utc).timestamp()
+        except ValueError:
             continue
-
-        # Extract EventData fields into a dict
-        fields = {}
-        if edata is not None:
-            for d in edata.findall(f'{ns}Data'):
-                name = d.get('Name', '')
-                val = d.text or ''
-                if name:
-                    fields[name] = val
-
-        hostname = fields.get('WorkstationName') or (system.findtext(f'{ns}Computer') or '')
-        ip = fields.get('IpAddress') or fields.get('SourceAddress') or ''
-        if ip in ('-', '::1', '127.0.0.1', ''):
-            ip = fields.get('WorkstationName', '')
-
-        rec = {'ts': str(ts), 'service': 'windows', 'event_id': eid}
-
-        # 4625 = Failed logon, 4771 = Kerberos pre-auth failed
-        if eid in ('4625', '4771'):
-            rec['auth_success'] = False
-            tu = fields.get('TargetUserName')
-            ws = fields.get('WorkstationName')
-            if tu: rec['username'] = tu
-            if ws: rec['hostname'] = ws
-            if ip:
-                rec['id.orig_h'] = ip
-                if counts is not None: counts[1] += 1
-                yield rec
-        # 4624 = Successful logon
-        elif eid == '4624':
-            rec['auth_success'] = True
-            tu = fields.get('TargetUserName')
-            ws = fields.get('WorkstationName')
-            if tu: rec['username'] = tu
-            if ws: rec['hostname'] = ws
-            if ip:
-                rec['id.orig_h'] = ip
-                if counts is not None: counts[1] += 1
-                yield rec
-        # 4648 = Explicit credential logon (pass-the-hash / runas)
-        elif eid == '4648':
-            rec['auth_success'] = True
-            rec['event_type'] = 'explicit_credential'
-            target = fields.get('TargetServerName', '')
-            if target:
-                rec['id.resp_h'] = target
-            if ip:
-                rec['id.orig_h'] = ip
-            elif fields.get('SubjectUserName'):
-                rec['id.orig_h'] = fields['SubjectUserName']
-            if rec.get('id.orig_h'):
-                if counts is not None: counts[1] += 1
-                yield rec
-        # 4720 = Account created (persistence)
-        elif eid == '4720':
-            rec['event_type'] = 'account_created'
-            rec['username'] = fields.get('TargetUserName', '')
-            rec['id.orig_h'] = fields.get('SubjectUserName', ip or hostname)
-            if rec['id.orig_h']:
-                if counts is not None: counts[1] += 1
-                yield rec
-        # 4732 = User added to privileged group
-        elif eid == '4732':
-            rec['event_type'] = 'privilege_escalation'
-            rec['username'] = fields.get('MemberName', fields.get('MemberSid', ''))
-            rec['group'] = fields.get('TargetUserName', '')
-            rec['id.orig_h'] = fields.get('SubjectUserName', ip or hostname)
-            if rec['id.orig_h']:
-                if counts is not None: counts[1] += 1
-                yield rec
-        # 4672 = Special privileges assigned to new logon
-        elif eid == '4672':
-            rec['event_type'] = 'privilege_escalation'
-            rec['username'] = fields.get('SubjectUserName', '')
-            if ip:
-                rec['id.orig_h'] = ip
-            elif rec['username']:
-                rec['id.orig_h'] = rec['username']
-            if rec.get('id.orig_h'):
-                if counts is not None: counts[1] += 1
-                yield rec
-        # 4688 = Process Creation (execution/persistence)
-        elif eid == '4688':
-            rec['event_type'] = 'process_creation'
-            rec['process_name'] = fields.get('NewProcessName', '')
-            rec['command_line'] = fields.get('CommandLine', '')
-            rec['username'] = fields.get('SubjectUserName', '')
-            rec['id.orig_h'] = ip or rec['username'] or hostname
-            if rec['id.orig_h'] and rec['process_name']:
-                if counts is not None: counts[1] += 1
-                yield rec
-        # 4697 / 7045 = Service installed (persistence)
-        elif eid in ('4697', '7045'):
-            rec['event_type'] = 'service_installed'
-            rec['service_name'] = fields.get('ServiceName', '')
-            rec['service_path'] = fields.get('ServiceFileName', '')
-            rec['username'] = fields.get('SubjectUserName', '')
-            rec['id.orig_h'] = ip or rec['username'] or hostname
-            if rec['id.orig_h']:
-                if counts is not None: counts[1] += 1
-                yield rec
-        # 4698 = Scheduled task created (persistence)
-        elif eid == '4698':
-            rec['event_type'] = 'scheduled_task_created'
-            rec['task_name'] = fields.get('TaskName', '')
-            rec['username'] = fields.get('SubjectUserName', '')
-            rec['id.orig_h'] = ip or rec['username'] or hostname
-            if rec['id.orig_h']:
-                if counts is not None: counts[1] += 1
-                yield rec
-        # 4740 = Account lockout
-        elif eid == '4740':
-            rec['event_type'] = 'account_lockout'
-            rec['username'] = fields.get('TargetUserName', '')
-            rec['id.orig_h'] = ip or fields.get('SubjectUserName') or hostname
-            if rec['id.orig_h']:
-                if counts is not None: counts[1] += 1
-                yield rec
-        # 4767 = Account unlocked
-        elif eid == '4767':
-            rec['event_type'] = 'account_unlocked'
-            rec['username'] = fields.get('TargetUserName', '')
-            rec['id.orig_h'] = ip or fields.get('SubjectUserName') or hostname
-            if rec['id.orig_h']:
-                if counts is not None: counts[1] += 1
-                yield rec
-        # 4719 = Audit policy changed (defense evasion)
-        elif eid == '4719':
-            rec['event_type'] = 'audit_policy_changed'
-            rec['username'] = fields.get('SubjectUserName', '')
-            rec['id.orig_h'] = ip or rec['username'] or hostname
-            if rec['id.orig_h']:
-                if counts is not None: counts[1] += 1
-                yield rec
-        # 1102 = Security audit log cleared (defense evasion)
-        elif eid == '1102':
-            rec['event_type'] = 'audit_log_cleared'
-            rec['username'] = fields.get('SubjectUserName', '')
-            rec['id.orig_h'] = ip or rec['username'] or hostname
-            if rec['id.orig_h']:
-                if counts is not None: counts[1] += 1
-                yield rec
-        # 4104 = PowerShell Script Block Logging
-        elif eid == '4104':
-            rec['event_type'] = 'powershell_script_block'
-            rec['script_block'] = fields.get('ScriptBlockText', '')
-            rec['id.orig_h'] = ip or hostname
-            if rec['id.orig_h'] and rec['script_block']:
-                if counts is not None: counts[1] += 1
-                yield rec
-        # 5140 / 5145 = Network share access (lateral movement)
-        elif eid in ('5140', '5145'):
-            rec['event_type'] = 'network_share_access'
-            rec['share_name'] = fields.get('ShareName', '')
-            rec['target_name'] = fields.get('RelativeTargetName', '')
-            rec['username'] = fields.get('SubjectUserName', '')
-            rec['id.orig_h'] = ip or rec['username'] or hostname
-            if rec['id.orig_h']:
-                if counts is not None: counts[1] += 1
-                yield rec
-
-    if counts is not None and counts[0] > 0:
-        log.info(f"Parsed XML: {counts[0]} events found, {counts[1]} matched known EventIDs")
+        counts[1] += 1
+        client, login = APACHE_CLIENT.search(m[3]), APACHE_LOGIN.search(m[3])
+        rec = {'ts': str(ts), 'id.orig_h': client[1] if client else 'web server', 'raw_line': line[:4000]}
+        if client and login:
+            rec.update(auth_success=False, username=login[1], service='http')
+        yield rec
 
 
 def _to_epoch(value):
-    """Return epoch seconds as a string for ISO-8601 input, else the value unchanged."""
-    if not isinstance(value, str) or not ISO_TS.match(value):
+    """Return epoch seconds as a string for recognised dates, else the value unchanged."""
+    if isinstance(value, (int, float)) or (isinstance(value, str) and re.fullmatch(r'\d{13}(?:\.\d+)?', value)):
+        return str(float(value) / 1000) if 1e12 <= float(value) < 1e13 else value  # milliseconds
+    if not isinstance(value, str):
         return value
-    try:
-        dt = datetime.fromisoformat(value.replace('Z', '+00:00'))
-    except ValueError:
-        return value
-    return str((dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)).timestamp())
+    if ISO_TS.match(value):
+        try:
+            dt = datetime.fromisoformat(value.strip().replace('Z', '+00:00'))
+            return str((dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)).timestamp())
+        except ValueError:
+            return value
+    # Day/month order is ambiguous in 01/02/2026, so only unambiguous layouts are read.
+    for layout in ('%d/%b/%Y:%H:%M:%S %z', '%Y/%m/%d %H:%M:%S'):
+        try:
+            dt = datetime.strptime(value.strip(), layout)
+            return str((dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)).timestamp())
+        except ValueError:
+            continue
+    return value
 
 
 def _normalize_suricata(rec):
@@ -493,13 +560,15 @@ def _normalize_suricata(rec):
         n['user_agent'] = http.get('http_user_agent', '')
         n['service'] = 'http'
     elif etype == 'alert':
-        sig = rec.get('alert', {}).get('signature', '').lower()
-        if 'brute' in sig or 'ssh' in sig:
+        info = rec.get('alert', {})
+        sig = str(info.get('signature', ''))
+        if 'brute' in sig.lower() or ('ssh' in sig.lower() and 'scan' in sig.lower()):
             n['auth_success'] = False
-        n['service'] = 'alert'
+        n['service'] = 'ssh' if 'ssh' in sig.lower() else 'alert'
+        if str(info.get('severity')) in ('1', '2'):
+            n['ids_signature'], n['ids_severity'] = sig, info.get('severity')
     elif etype == 'ssh':
-        n['auth_success'] = rec.get('ssh', {}).get('client', {}).get('software', '') != ''
-        n['service'] = 'ssh'
+        n['service'] = 'ssh'  # the event says a session happened, not whether login worked
     return n
 
 
@@ -509,18 +578,50 @@ ZEEK_SSH_FIELDS = ["ts", "uid", "id.orig_h", "id.orig_p", "id.resp_h", "id.resp_
 ZEEK_DNS_FIELDS = ["ts", "uid", "id.orig_h", "id.orig_p", "id.resp_h", "id.resp_p", "proto", "trans_id", "query", "qclass", "qclass_name", "qtype", "qtype_name", "rcode", "rcode_name", "AA", "TC", "RD", "RA", "Z", "answers", "TTLs", "rejected"]
 ZEEK_HTTP_FIELDS = ["ts", "uid", "id.orig_h", "id.orig_p", "id.resp_h", "id.resp_p", "trans_depth", "method", "host", "uri", "referrer", "version", "user_agent", "request_body_len", "response_body_len", "status_code", "status_msg", "info_code", "info_msg", "tags", "username", "password", "proxied", "orig_fuids", "orig_filenames", "orig_mime_types", "resp_fuids", "resp_filenames", "resp_mime_types"]
 
+# Names other tools use for the same thing
+ALIASES = {
+    'ts': ('timestamp', '@timestamp', 'time', 'datetime', 'date_time', 'event_time', 'eventtime', '_time'),
+    'id.orig_h': ('src_ip', 'source_ip', 'srcip', 'sourceip', 'src', 'client_ip', 'clientip', 'remote_addr', 'remote_ip', 'source.ip'),
+    'id.resp_h': ('dest_ip', 'dst_ip', 'destination_ip', 'dstip', 'destip', 'dst', 'server_ip', 'destination.ip'),
+    'id.resp_p': ('dest_port', 'dst_port', 'destination_port', 'dstport', 'dpt'),
+    'status_code': ('http_status', 'response_code'),
+    'uri': ('url', 'request_uri', 'cs_uri_stem'),
+    'user_agent': ('useragent', 'http_user_agent'),
+    'command_line': ('commandline', 'process_command_line'),
+    'malware_name': ('malware', 'threat_name', 'virus'),
+}
+LOGIN_WORDS = re.compile(r'log[\s_-]?(?:in|on)|auth|sign[\s_-]?in|password', re.I)
+FAIL_WORDS = re.compile(r'fail|denied|invalid|reject|incorrect|unsuccessful', re.I)
+OK_WORDS = re.compile(r'succe|accept|granted', re.I)
+
+
 def _normalize_generic(rec):
     if not isinstance(rec, dict): return rec
-    # Normalize recognizable fields into canonical keys
-    if not rec.get('ts'):
-        rec['ts'] = rec.get('timestamp') or rec.get('@timestamp') or rec.get('ts')
-    rec['ts'] = _to_epoch(rec['ts'])
+    lower = {k.strip().lower(): k for k in rec if isinstance(k, str)}
+    for name, others in ALIASES.items():
+        if rec.get(name) in (None, ''):
+            for other in (name, *others):
+                value = rec.get(lower.get(other))
+                if value not in (None, '') and not isinstance(value, (dict, list)):
+                    rec[name] = value
+                    break
+    rec['ts'] = _to_epoch(rec.get('ts'))
     if 'user' in rec and not rec.get('windows_user_account'): rec['windows_user_account'] = rec['user']
     if 'username' in rec and not rec.get('windows_user_account'): rec['windows_user_account'] = rec['username']
-    if 'host' in rec and not rec.get('hostname'): rec['hostname'] = rec['host']
+    if 'user' in rec and not rec.get('username'): rec['username'] = rec['user']
+    # In web logs "host" is the site that was asked for, not the machine that asked.
+    if 'host' in rec and not rec.get('hostname') and not (rec.get('uri') or rec.get('status_code')): rec['hostname'] = rec['host']
     if 'workstation' in rec and not rec.get('hostname'): rec['hostname'] = rec['workstation']
-    if 'dest_port' in rec and not rec.get('id.resp_p'): rec['id.resp_p'] = rec['dest_port']
-    if 'malware' in rec and not rec.get('malware_name'): rec['malware_name'] = rec['malware']
+
+    # "action=login failed", "event=logon, outcome=failure" and similar
+    if rec.get('auth_success') in (None, '') and not rec.get('pcap_event') and not rec.get('uri'):
+        text = ' '.join(str(rec[lower[k]]) for k in ('event', 'event_type', 'event_name', 'action', 'category', 'outcome', 'result', 'status')
+                        if k in lower and isinstance(rec[lower[k]], str))
+        if LOGIN_WORDS.search(text):
+            failed = bool(FAIL_WORDS.search(text))
+            if failed or OK_WORDS.search(text):
+                rec['auth_success'] = not failed
+                if not rec.get('service'): rec['service'] = 'login'
     return rec
 
 def parse_log(log_path):
@@ -537,7 +638,7 @@ def parse_log(log_path):
     try:
         # Binary/XML check: read first bytes
         with _open_file(log_path, 'rb') as bf:
-            head = bf.read(512).lstrip()
+            head = bf.read(512).removeprefix(b'\xef\xbb\xbf').lstrip()
 
         # ── XML (Windows Event Log exports) ────────────────────────
         if head.startswith(b'<?xml') or head.startswith(b'<Events') or head.startswith(b'<Event'):
@@ -549,14 +650,19 @@ def parse_log(log_path):
                 log.warning(f"0 usable records extracted from {fmt} format — check schema compatibility")
             return
 
-        with _open_file(log_path, 'r', encoding='utf-8', errors='ignore') as f:
-            first_line = f.readline().strip()
+        with _open_file(log_path, 'r', encoding='utf-8-sig', errors='ignore') as f:
+            first_line = next((line.strip() for _, line in zip(range(50), f) if line.strip()), '')
             f.seek(0)
 
             if ACCESS_LOG.match(first_line):
                 fmt = "Web access log"
                 log.info("Detected format: Web access log")
                 yield from _parse_access_log(f, counts)
+
+            elif APACHE_ERROR.match(first_line):
+                fmt = "Apache error log"
+                log.info("Detected format: Apache error log")
+                yield from _parse_apache_error(f, counts)
 
             # ── Zeek TSV ───────────────────────────────────────────
             elif first_line.startswith('#') or ('\t' in first_line and not first_line.startswith('{')):
@@ -566,15 +672,16 @@ def parse_log(log_path):
                 fields = []
                 warned_unrecognized = False
                 for row in reader:
-                    counts[0] += 1
                     if not row:
                         continue
                     if row[0] == '#fields':
                         fields = row[1:]
                     elif not row[0].startswith('#'):
+                        counts[0] += 1
                         if fields:
                             counts[1] += 1
-                            yield _normalize_generic(dict(zip(fields, row)))
+                            # "-" and "(empty)" are how Zeek writes an unset field
+                            yield _normalize_generic({k: v for k, v in zip(fields, row) if v not in ('-', '(empty)')})
                         else:
                             rl = len(row)
                             fname = os.path.basename(log_path).lower() if log_path else ""
@@ -589,13 +696,13 @@ def parse_log(log_path):
                             
                             if schema:
                                 counts[1] += 1
-                                yield _normalize_generic(dict(zip(schema, row)))
+                                yield _normalize_generic({k: v for k, v in zip(schema, row) if v not in ('-', '(empty)')})
                             elif not warned_unrecognized:
                                 log.warning(f"Headerless Zeek log with unrecognized column count ({rl})")
                                 warned_unrecognized = True
 
             # ── Syslog / auth.log ──────────────────────────────────
-            elif SYSLOG_TS.match(first_line):
+            elif SYSLOG_TS.match(first_line) or SYSLOG_ISO.match(first_line):
                 fmt = "syslog / auth.log"
                 log.info("Detected format: syslog / auth.log")
                 yield from _parse_syslog(f, counts)
@@ -627,12 +734,20 @@ def parse_log(log_path):
                     # For files near the MAX_UPLOAD_MB limit, this can use significant RAM.
                     # Acceptable for typical upload sizes; for truly large arrays, use ijson.
                     full_json = json.load(f)
+                    if isinstance(full_json, dict):
+                        # {"events": [...]} wrappers, or one event on its own
+                        full_json = next((v for v in full_json.values() if isinstance(v, list) and v and isinstance(v[0], dict)), [full_json])
                     if isinstance(full_json, list):
                         log.info("Successfully loaded as a JSON array")
                         for item in full_json:
                             counts[0] += 1
                             if not isinstance(item, dict): continue
-                            if 'event_type' in item and 'id.orig_h' not in item:
+                            is_windows, rec = _windows_json(item)
+                            if is_windows:
+                                counts[1] += 1
+                                if rec: yield rec
+                                continue
+                            if 'event_type' in item and 'src_ip' in item and 'id.orig_h' not in item:
                                 item = _normalize_suricata(item)
                             counts[1] += 1
                             yield _normalize_generic(item)
@@ -643,14 +758,20 @@ def parse_log(log_path):
                 if not full_parsed:
                     f.seek(0)
                     for line in f:
-                        counts[0] += 1
                         line = line.strip()
                         if not line:
                             continue
+                        counts[0] += 1
                         try:
                             record = json.loads(line)
-                            if 'event_type' in record and 'id.orig_h' not in record:
+                            is_windows, rec = _windows_json(record) if isinstance(record, dict) else (False, None)
+                            if is_windows:
+                                counts[1] += 1
+                                if rec: yield rec
+                                continue
+                            if isinstance(record, dict) and 'event_type' in record and 'src_ip' in record and 'id.orig_h' not in record:
                                 record = _normalize_suricata(record)
+                            if not isinstance(record, dict): continue
                             counts[1] += 1
                             yield _normalize_generic(record)
                         except json.JSONDecodeError:
@@ -689,6 +810,18 @@ def _shannon_entropy(s):
     return -sum((c / length) * math.log2(c / length) for c in counts.values())
 
 
+def _leaves_network(dest):
+    """False for downloads and internal copies: only bytes sent to an outside address count."""
+    try:
+        dst = ipaddress.ip_address(str(dest))
+    except ValueError:
+        return True  # destination not logged: count it rather than miss it
+    return not dst.is_private and not dst.is_multicast
+
+
+SSH_BURST, SSH_BURST_SECONDS, SSH_SLOW_TOTAL = 10, 300, 40
+
+
 def evaluate_rules(records, threshold=None, window_hours=1):
     """
     O(N) streaming cumulative anomaly detection.
@@ -701,10 +834,11 @@ def evaluate_rules(records, threshold=None, window_hours=1):
     """
     alerts = []
     windows = {}
-    type_counts = {}
-    pcap_counts = {}
-    alerted = {}  # orig_h → index in alerts[]
+    counts = collections.Counter()  # (orig_h, detection) → events
+    pcap_counts = collections.Counter()
+    alerted = {}  # (orig_h, detection) → index in alerts[]
     first_dt = {}
+    last_dt = {}
     first_dest = {}
     
     unique_domains = collections.defaultdict(set)
@@ -732,9 +866,10 @@ def evaluate_rules(records, threshold=None, window_hours=1):
     port_diversity = collections.defaultdict(set)
     port_scan_targets = collections.defaultdict(set)
     port_scan_ts = {}
-    distributed_ssh = collections.defaultdict(set)
+    distributed_ssh = collections.defaultdict(collections.Counter)
+    syn_only_ssh = set()
     distributed_ssh_ts = {}
-    outbound_bytes = collections.defaultdict(int)
+    outbound_bytes = collections.defaultdict(collections.Counter)
     bytes_ts = {}
 
     observer = extra_detectors.Observer()
@@ -762,8 +897,11 @@ def evaluate_rules(records, threshold=None, window_hours=1):
 
         # Extract common fields early for pre-filter tracking
         ts_val = record.get('ts')
-        orig_h = record.get('id.orig_h') or record.get('id', {}).get('orig_h')
+        orig_h = record.get('id.orig_h') or (record['id'].get('orig_h') if isinstance(record.get('id'), dict) else None)
         resp_h = record.get('id.resp_h', '')
+
+        is_malware = record.get('malware_confidence') != 'Weak Heuristic' and (
+            record.get('pcap_event') == 'malware_beacon' or str(record.get('malware_name') or '').lower() not in EMPTY_VALUES)
 
         # ── Pre-filter: track patterns across ALL records ──────────────────
         if orig_h and ts_val:
@@ -772,7 +910,8 @@ def evaluate_rules(records, threshold=None, window_hours=1):
             except (ValueError, TypeError):
                 _tsf = None
             if _tsf is not None:
-                if record.get('pcap_event') == 'syn':
+                # A SYN in a capture, or a connection Zeek saw go unanswered or refused
+                if record.get('pcap_event') == 'syn' or record.get('conn_state') in ('S0', 'REJ', 'RSTOS0'):
                     rp = record.get('id.resp_p')
                     if rp is not None:
                         try:
@@ -784,12 +923,14 @@ def evaluate_rules(records, threshold=None, window_hours=1):
                             pass
                 auth = record.get('auth_success')
                 if resp_h and auth in (False, 'F', 'f', 'false'):
-                    distributed_ssh[resp_h].add(orig_h)
+                    distributed_ssh[resp_h][orig_h] += 1
+                    if record.get('pcap_event') == 'syn':
+                        syn_only_ssh.add(resp_h)
                     distributed_ssh_ts.setdefault(resp_h, [_tsf, _tsf])[1] = _tsf
-                pb = record.get('payload_bytes')
-                if pb:
+                pb = record.get('payload_bytes') or record.get('orig_bytes')
+                if pb and not record.get('from_server') and _leaves_network(resp_h):
                     try:
-                        outbound_bytes[orig_h] += int(pb)
+                        outbound_bytes[orig_h][resp_h] += int(pb)
                         bytes_ts.setdefault(orig_h, [_tsf, _tsf])[1] = _tsf
                     except (ValueError, TypeError):
                         pass
@@ -803,7 +944,7 @@ def evaluate_rules(records, threshold=None, window_hours=1):
             if record.get('username'): ip_to_username[orig_h].add(str(record['username']))
             if record.get('hostname'): ip_to_hostname_direct[orig_h].add(str(record['hostname']))
             
-            if (record.get('pcap_event') == 'malware_beacon' or record.get('malware_name')) and record.get('malware_confidence') != 'Weak Heuristic':
+            if is_malware:
                 if record.get('malware_name'): ip_to_malware[orig_h].add(str(record['malware_name']))
                 if record.get('id.resp_p'): ip_to_c2_port[orig_h].add(str(record['id.resp_p']))
                 if record.get('id.resp_h'): ip_to_c2_ip[orig_h].add(str(record['id.resp_h']))
@@ -844,9 +985,13 @@ def evaluate_rules(records, threshold=None, window_hours=1):
                     is_error = True
                     detection_type = 'privilege_escalation'
 
-        if not is_error and record.get('pcap_event') == 'malware_beacon' and record.get('malware_confidence') != 'Weak Heuristic':
+        if is_malware:
             is_error = True
             detection_type = 'malware_beacon'
+        elif detection_type == 'ssh_brute_force' and record.get('service') not in (None, '', 'ssh'):
+            detection_type = 'login_brute_force'  # Windows, su and application logins are not SSH
+        elif detection_type == 'dns_anomaly' and str(record.get('query') or '').rstrip('.').lower().endswith('.arpa'):
+            continue  # reverse lookups without an answer are ordinary
 
         if not is_error:
             continue
@@ -859,25 +1004,23 @@ def evaluate_rules(records, threshold=None, window_hours=1):
         except (ValueError, TypeError, OSError):
             continue
 
-        if orig_h not in windows:
-            windows[orig_h] = deque(maxlen=100)
-            type_counts[orig_h] = {}
-            pcap_counts[orig_h] = 0
-            first_dt[orig_h] = dt
-            first_dest[orig_h] = record.get('id.resp_h', '')
+        key = (orig_h, detection_type)
+        if key not in windows:
+            windows[key] = deque(maxlen=100)
+            first_dt[key] = last_dt[key] = dt
+            first_dest[key] = record.get('id.resp_h', '')
+        first_dt[key], last_dt[key] = min(first_dt[key], dt), max(last_dt[key], dt)
+        windows[key].append(record)
+        counts[key] += 1
+        pcap_counts[key] += bool(record.get('pcap_event'))
 
-        has_pcap = 1 if record.get('pcap_event') else 0
-        windows[orig_h].append({'dt': dt, 'raw': record, 'type': detection_type, 'has_pcap': has_pcap})
-        type_counts[orig_h][detection_type] = type_counts[orig_h].get(detection_type, 0) + 1
-        pcap_counts[orig_h] += has_pcap
-        
         if detection_type == 'dns_anomaly':
             query = record.get('query')
             if query and len(unique_domains[orig_h]) < 10000:
                 unique_domains[orig_h].add(query)
             if len(dns_arrival_times[orig_h]) < 10000:
                 dns_arrival_times[orig_h].append(float(ts_val))
-        elif detection_type == 'ssh_brute_force':
+        elif detection_type in ('ssh_brute_force', 'login_brute_force'):
             username = record.get('username')
             if username and len(unique_usernames[orig_h]) < 10000:
                 unique_usernames[orig_h].add(username)
@@ -891,46 +1034,40 @@ def evaluate_rules(records, threshold=None, window_hours=1):
                 http_arrival_times[orig_h].append(float(ts_val))
 
         # Cumulative counting — no eviction. See docstring for rationale.
-        current_count = sum(type_counts[orig_h].values())
-        dominant = max(type_counts[orig_h], key=type_counts[orig_h].get)
-        if 'malware_beacon' in type_counts[orig_h]:
-            dominant = 'malware_beacon'  # never let noisier alerts hide malware
-
-        # Apply rule-specific threshold if available and no override provided
-        rule_threshold = threshold
-        if rule_threshold is None:
-            rule_threshold = 1 if dominant == 'privilege_escalation' else 5 # fallback
-            for r in LOADED_RULES:
-                if r.type_name == dominant and r.threshold is not None:
-                    rule_threshold = r.threshold
-                    break
-
-        if 'malware_beacon' in type_counts[orig_h] or dominant == 'privilege_escalation':
+        # Each detection is counted on its own, so unrelated errors never add up to
+        # an alert and one kind of attack never hides another.
+        if detection_type in ('malware_beacon', 'privilege_escalation'):
             rule_threshold = 1
+        elif threshold is not None:
+            rule_threshold = threshold
+        else:
+            rule_threshold = next((r.threshold for r in LOADED_RULES
+                                   if r.type_name == detection_type and r.threshold is not None), 5)
 
-        if current_count >= rule_threshold:
+        if counts[key] >= rule_threshold and key not in alerted:
+            alerted[key] = len(alerts)
+            alerts.append({'source_ip': orig_h, 'dest_ip': first_dest[key], 'detection_type': detection_type})
 
-            if orig_h in alerted:
-                # Update existing alert in place (§2.5 fix) in O(1) time
-                alert_data = alerts[alerted[orig_h]]
-                alert_data['window_end'] = dt.isoformat()
-                alert_data['event_count'] = current_count
-                alert_data['detection_type'] = dominant
-                alert_data['detection_confidence'] = 'Heuristic (PCAP)' if pcap_counts[orig_h] > 0 else 'Parsed Log'
-            else:
-                alert_data = {
-                    'source_ip': orig_h,
-                    'dest_ip': first_dest[orig_h],
-                    'window_start': first_dt[orig_h].isoformat(),
-                    'window_end': dt.isoformat(),
-                    'event_count': current_count,
-                    'detection_type': dominant,
-                    'raw_logs': [],
-                    'detection_confidence': 'Heuristic (PCAP)' if pcap_counts[orig_h] > 0 else 'Parsed Log',
-                }
-                alerted[orig_h] = len(alerts)
-                alerts.append(alert_data)
-            # Window is NOT cleared — alert updates on every new event
+    # A capture shows that SSH connections were opened, not that logins failed.
+    # Ordinary use opens a few over a day; guessing opens many in a short time.
+    for key in [k for k in alerted if k[1] == 'ssh_brute_force' and pcap_counts[k] == counts[k]]:
+        times = sorted(ssh_arrival_times[key[0]])
+        burst = any(times[i + SSH_BURST - 1] - times[i] <= SSH_BURST_SECONDS for i in range(len(times) - SSH_BURST + 1))
+        if not burst and len(times) < SSH_SLOW_TOTAL:
+            alerts[alerted.pop(key)] = None
+
+    for key, index in alerted.items():
+        alerts[index].update({
+            'window_start': first_dt[key].isoformat(),
+            'window_end': last_dt[key].isoformat(),
+            'event_count': counts[key],
+            'raw_logs': list(windows[key]),
+            'detection_confidence': 'Heuristic (PCAP)' if pcap_counts[key] else 'Parsed Log',
+        })
+        if key[1] == 'malware_beacon':
+            alerts[index]['dest_ip'] = windows[key][-1].get('id.resp_h', '')
+
+    alerts = [a for a in alerts if a]
 
     # Keep a MAC only for hosts on the local network: drop shared gateway MACs
     # (seen with >1 IP), ambiguous IPs (>1 MAC), and lone IPv4 hosts outside any
@@ -960,21 +1097,106 @@ def evaluate_rules(records, threshold=None, window_hours=1):
                 continue
         ip_to_mac[ip] = mac
 
-    # Defer building capped_logs to the very end so it runs O(1) time per IP instead of per event
     for alert in alerts:
         orig_h = alert['source_ip']
-        capped_logs = []
-        for e in reversed(windows[orig_h]):
-            capped_logs.append(e['raw'])
-        capped_logs.reverse()
-        alert['raw_logs'] = capped_logs
-        if alert['detection_type'] == 'malware_beacon':
-            beacons = [r for r in capped_logs if r.get('pcap_event') == 'malware_beacon' or r.get('malware_name')]
-            if beacons:
-                alert['raw_logs'] = beacons
-                alert['dest_ip'] = beacons[-1].get('id.resp_h', alert.get('dest_ip', ''))
-                alert['event_count'] = type_counts[orig_h]['malware_beacon']
+        # ── Compute detection-type-specific metrics ──────────────────────
+        if alert['detection_type'] == 'dns_anomaly' and orig_h in unique_domains:
+            domains = unique_domains[orig_h]
+            diversity = len(domains)
+            avg_entropy = sum(_shannon_entropy(d) for d in domains) / diversity if diversity else 0
+            stddev = _compute_timing_stddev(dns_arrival_times[orig_h])
 
+            alert['metrics'] = {
+                'diversity': diversity,
+                'avg_entropy': round(avg_entropy, 2),
+                'timing_stddev': round(stddev, 2) if stddev is not None else None
+            }
+
+        elif alert['detection_type'] in ('ssh_brute_force', 'login_brute_force'):
+            usernames = unique_usernames.get(orig_h, set())
+            username_diversity = len(usernames)
+            stddev = _compute_timing_stddev(ssh_arrival_times.get(orig_h, []))
+
+            alert['metrics'] = {
+                'username_diversity': username_diversity,
+                'timing_stddev': round(stddev, 2) if stddev is not None else None
+            }
+
+        elif alert['detection_type'] == 'http_error':
+            uris = unique_uris.get(orig_h, set())
+            uri_diversity = len(uris)
+            stddev = _compute_timing_stddev(http_arrival_times.get(orig_h, []))
+
+            alert['metrics'] = {
+                'uri_diversity': uri_diversity,
+                'timing_stddev': round(stddev, 2) if stddev is not None else None
+            }
+
+    # ── Post-loop: generate alerts for new detection types ────────────────
+    # Note: The following three heuristics (Port Scan, Distributed SSH, 
+    # and Data Exfiltration) operate cumulatively over the full input span
+    # of the parsed dataset rather than a rolling time window. This is
+    # intentional to catch slow-burn activity that spans the entire capture.
+
+    # Port scan: one IP probing many unique destination ports
+    PORT_SCAN_THRESHOLD = 25
+    for ip, ports in port_diversity.items():
+        if len(ports) >= PORT_SCAN_THRESHOLD:
+            ts_r = port_scan_ts.get(ip, [0, 0])
+            targets = port_scan_targets.get(ip, set())
+            dest = next(iter(targets)) if len(targets) == 1 else (f'{len(targets)} hosts' if targets else '')
+            alerts.append({
+                'source_ip': ip, 'dest_ip': dest,
+                'window_start': datetime.fromtimestamp(ts_r[0], tz=timezone.utc).isoformat(),
+                'window_end': datetime.fromtimestamp(ts_r[1], tz=timezone.utc).isoformat(),
+                'event_count': len(ports),
+                'detection_type': 'port_scan',
+                'raw_logs': [],
+                'detection_confidence': 'Heuristic (PCAP)',
+                'metrics': {'unique_ports': len(ports), 'sample_ports': sorted(ports)[:25]},
+            })
+
+    # Distributed SSH: many source IPs attacking the same target
+    # Five sources, or three that each kept trying. A capture only shows that a
+    # connection was opened, not that login failed, so there it takes persistence.
+    for target, tries in distributed_ssh.items():
+        persistent = [ip for ip, n in tries.items() if n >= 3]
+        sources = persistent if target in syn_only_ssh or len(tries) < 5 else list(tries)
+        if len(sources) >= 3:
+            ts_r = distributed_ssh_ts.get(target, [0, 0])
+            alerts.append({
+                'source_ip': sorted(sources)[0], 'dest_ip': target,
+                'window_start': datetime.fromtimestamp(ts_r[0], tz=timezone.utc).isoformat(),
+                'window_end': datetime.fromtimestamp(ts_r[1], tz=timezone.utc).isoformat(),
+                'event_count': len(sources),
+                'detection_type': 'distributed_ssh_attack',
+                'raw_logs': [],
+                'detection_confidence': 'Parsed Log',
+                'metrics': {'unique_source_ips': len(sources), 'source_ips': sorted(sources)[:25]},
+            })
+
+    # Data exfiltration: unusually large outbound data volume
+    EXFIL_THRESHOLD = 50 * 1024 * 1024  # 50 MB
+    for ip, by_dest in outbound_bytes.items():
+        total = sum(by_dest.values())
+        if total >= EXFIL_THRESHOLD:
+            ts_r = bytes_ts.get(ip, [0, 0])
+            alerts.append({
+                'source_ip': ip, 'dest_ip': by_dest.most_common(1)[0][0],
+                'window_start': datetime.fromtimestamp(ts_r[0], tz=timezone.utc).isoformat(),
+                'window_end': datetime.fromtimestamp(ts_r[1], tz=timezone.utc).isoformat(),
+                'event_count': 1,
+                'detection_type': 'data_exfiltration',
+                'raw_logs': [],
+                'detection_confidence': 'Heuristic (PCAP)',
+                'metrics': {'total_bytes': total, 'total_mb': round(total / (1024*1024), 2)},
+            })
+
+    alerts.extend(observer.alerts(alerts))
+
+    # Host context applies to every alert type, including the second-pass ones
+    for alert in alerts:
+        orig_h = alert['source_ip']
         alert['dynamic_context'] = {}
         if orig_h in ip_to_mac:
             mac = ip_to_mac[orig_h]
@@ -1029,7 +1251,7 @@ def evaluate_rules(records, threshold=None, window_hours=1):
         c2_port = alert['dynamic_context'].get('C2 Port', '')
         c2_ip = alert['dynamic_context'].get('C2 IP', '')
         
-        is_windows = any(e.get('service') == 'windows' for e in alert['raw_logs']) or 'Windows User Account' in alert['dynamic_context'] and any(e.get('pcap_event') for e in alert['raw_logs'])
+        is_windows = any(e.get('service') == 'windows' for e in alert['raw_logs']) or orig_h in ip_to_machine_account
         host_kind = "a Windows host" if is_windows else "a host"
         host_clause = f" ({h_name})" if h_name else ""
         user_clause = f" used by {uname}" if uname else ""
@@ -1039,114 +1261,14 @@ def evaluate_rules(records, threshold=None, window_hours=1):
         if c2_ip or c2_port:
             c2_clause = f" (C2: {c2_ip if c2_ip else 'unknown'}:{c2_port if c2_port else 'unknown'})"
             
-        alert['dynamic_context']['Executive Summary'] = f"On {weekday}, {date_str} at approximately {hh_mm} UTC, a Windows host{host_clause} at {orig_h}{user_clause} was {action_clause}.{c2_clause}"
+        alert['dynamic_context']['Executive Summary'] = f"On {weekday}, {date_str} at approximately {hh_mm} UTC, {host_kind}{host_clause} at {orig_h}{user_clause} was {action_clause}.{c2_clause}"
 
-        # ── Compute detection-type-specific metrics ──────────────────────
-        if alert['detection_type'] == 'dns_anomaly' and orig_h in unique_domains:
-            domains = unique_domains[orig_h]
-            diversity = len(domains)
-            avg_entropy = sum(_shannon_entropy(d) for d in domains) / diversity if diversity else 0
-            stddev = _compute_timing_stddev(dns_arrival_times[orig_h])
-
-            alert['metrics'] = {
-                'diversity': diversity,
-                'avg_entropy': round(avg_entropy, 2),
-                'timing_stddev': round(stddev, 2) if stddev is not None else None
-            }
-
-        elif alert['detection_type'] == 'ssh_brute_force':
-            usernames = unique_usernames.get(orig_h, set())
-            username_diversity = len(usernames)
-            stddev = _compute_timing_stddev(ssh_arrival_times.get(orig_h, []))
-
-            alert['metrics'] = {
-                'username_diversity': username_diversity,
-                'timing_stddev': round(stddev, 2) if stddev is not None else None
-            }
-
-        elif alert['detection_type'] == 'http_error':
-            uris = unique_uris.get(orig_h, set())
-            uri_diversity = len(uris)
-            stddev = _compute_timing_stddev(http_arrival_times.get(orig_h, []))
-
-            alert['metrics'] = {
-                'uri_diversity': uri_diversity,
-                'timing_stddev': round(stddev, 2) if stddev is not None else None
-            }
-
-    # ── Post-loop: generate alerts for new detection types ────────────────
-    # Note: The following three heuristics (Port Scan, Distributed SSH, 
-    # and Data Exfiltration) operate cumulatively over the full input span
-    # of the parsed dataset rather than a rolling time window. This is
-    # intentional to catch slow-burn activity that spans the entire capture.
-
-    # Port scan: one IP probing many unique destination ports
-    PORT_SCAN_THRESHOLD = 25
-    for ip, ports in port_diversity.items():
-        if len(ports) >= PORT_SCAN_THRESHOLD and ip not in alerted:
-            ts_r = port_scan_ts.get(ip, [0, 0])
-            targets = port_scan_targets.get(ip, set())
-            dest = next(iter(targets)) if len(targets) == 1 else (f'{len(targets)} hosts' if targets else '')
-            alerts.append({
-                'source_ip': ip, 'dest_ip': dest,
-                'window_start': datetime.fromtimestamp(ts_r[0], tz=timezone.utc).isoformat(),
-                'window_end': datetime.fromtimestamp(ts_r[1], tz=timezone.utc).isoformat(),
-                'event_count': len(ports),
-                'detection_type': 'port_scan',
-                'raw_logs': [],
-                'detection_confidence': 'Heuristic (PCAP)',
-                'metrics': {'unique_ports': len(ports), 'sample_ports': sorted(ports)[:25]},
-            })
-
-    # Distributed SSH: many source IPs attacking the same target
-    DISTRIBUTED_THRESHOLD = 3
-    for target, sources in distributed_ssh.items():
-        if len(sources) >= DISTRIBUTED_THRESHOLD:
-            ts_r = distributed_ssh_ts.get(target, [0, 0])
-            alerts.append({
-                'source_ip': sorted(sources)[0], 'dest_ip': target,
-                'window_start': datetime.fromtimestamp(ts_r[0], tz=timezone.utc).isoformat(),
-                'window_end': datetime.fromtimestamp(ts_r[1], tz=timezone.utc).isoformat(),
-                'event_count': len(sources),
-                'detection_type': 'distributed_ssh_attack',
-                'raw_logs': [],
-                'detection_confidence': 'Parsed Log',
-                'metrics': {'unique_source_ips': len(sources), 'source_ips': sorted(sources)[:25]},
-            })
-
-    # Data exfiltration: unusually large outbound data volume
-    EXFIL_THRESHOLD = 50 * 1024 * 1024  # 50 MB
-    for ip, total in outbound_bytes.items():
-        if total >= EXFIL_THRESHOLD:
-            ts_r = bytes_ts.get(ip, [0, 0])
-            alerts.append({
-                'source_ip': ip, 'dest_ip': '',
-                'window_start': datetime.fromtimestamp(ts_r[0], tz=timezone.utc).isoformat(),
-                'window_end': datetime.fromtimestamp(ts_r[1], tz=timezone.utc).isoformat(),
-                'event_count': 1,
-                'detection_type': 'data_exfiltration',
-                'raw_logs': [],
-                'detection_confidence': 'Heuristic (PCAP)',
-                'metrics': {'total_bytes': total, 'total_mb': round(total / (1024*1024), 2)},
-            })
-
-    alerts.extend(observer.alerts(alerts))
     return alerts
 
 
 # ── Threat Intelligence ────────────────────────────────────────────────────────
 
-DETECTION_LABELS = {
-    'ssh_brute_force': 'SSH Brute Force (Failed Authentication)',
-    'dns_anomaly': 'DNS Anomaly (NXDOMAIN / SERVFAIL)',
-    'http_error': 'HTTP Error (4xx/5xx Response)',
-    'generic_error': 'Generic Error / Failure',
-    'port_scan': 'Port Scan (Multi-Port Probe)',
-    'distributed_ssh_attack': 'Distributed SSH Attack (Multi-Source)',
-    'data_exfiltration': 'Data Exfiltration (Large Outbound Volume)',
-    'privilege_escalation': 'Privilege Escalation (sudo/group change)',
-    'malware_beacon': 'Confirmed Malware Signature',
-}
+DETECTION_LABELS = {k: v[0] for k, v in extra_detectors.ENGINE_CHECKS.items()}
 
 
 def _load_json(path):
@@ -1177,6 +1299,12 @@ def _save_json(path, data):
             raise
     except OSError:
         log.warning("Failed to write %s", path)
+
+
+# Lookups must never hold up the answer: with a slow connection or thousands of addresses,
+# the rest are marked "Not looked up" instead of timing out the whole analysis.
+LOOKUPS = {'on': os.getenv('REPUTATION_LOOKUPS', '1').strip().lower() not in ('0', 'false', 'off', 'no'), 'until': None}
+LOOKUP_SECONDS = 20
 
 
 def _check_abuseipdb(ip):
@@ -1216,7 +1344,8 @@ def _check_otx(ip):
     """
     try:
         time.sleep(0.3)
-        url = f"https://otx.alienvault.com/api/v1/indicators/IPv4/{ip}/general"
+        family = 'IPv6' if ':' in ip else 'IPv4'
+        url = f"https://otx.alienvault.com/api/v1/indicators/{family}/{ip}/general"
         req = urllib.request.Request(url, headers={'User-Agent': 'OmniLog-SIEM/1.0'})
         resp = json.loads(urllib.request.urlopen(req, timeout=3).read().decode())
         pulse_count = resp.get('pulse_info', {}).get('count', 0)
@@ -1243,15 +1372,14 @@ def enrich_ip(ip, alert_data, local_intel, cache):
     if ip in cache:
         cached = cache[ip]
         if time.time() - cached.get('cached_at', 0) < CACHE_TTL_HOURS * 3600:
-            details = cached.get('details', {})
-            details.update(base_details)
+            details = {**cached.get('details', {}), **base_details}  # never write host context into the shared cache
             return cached['classification'], cached['source'] + ' (cached)', details
 
     try:
         ip_obj = ipaddress.ip_address(ip)
         if ip_obj.is_private or ip_obj.is_loopback:
             dc = alert_data.get('dynamic_context', {})
-            if dc.get('Malware'):
+            if dc.get('Malware') and alert_data.get('detection_type') == 'malware_beacon':
                 reason = f"{dc['Malware']} signature matched in payload"
                 if dc.get('Host Name'):
                     reason += f" — host {dc['Host Name']}"
@@ -1292,7 +1420,7 @@ def enrich_ip(ip, alert_data, local_intel, cache):
                     d.update(base_details)
                     return 'TRUE POSITIVE', 'Automated Triage (Rigid Timing)', d
 
-            elif alert_data.get('detection_type') == 'ssh_brute_force' and metrics:
+            elif alert_data.get('detection_type') in ('ssh_brute_force', 'login_brute_force') and metrics:
                 username_diversity = metrics.get('username_diversity', 0)
                 stddev = metrics.get('timing_stddev')
                 
@@ -1339,6 +1467,9 @@ def enrich_ip(ip, alert_data, local_intel, cache):
             return 'UNKNOWN', 'Unverified (Private IP)', lab_details
     except ValueError:
         return 'UNKNOWN', 'Invalid IP', {}
+
+    if not LOOKUPS['on'] or (LOOKUPS['until'] is not None and time.monotonic() > LOOKUPS['until']):
+        return 'UNKNOWN', 'Not looked up', {}
 
     result = _check_abuseipdb(ip)
     if result:
@@ -1424,7 +1555,7 @@ def main():
             if times:
                 gt_start, gt_end = min(times), max(times)
 
-        local_intel = _load_json(os.path.join(HARNESS_DIR, 'threat_intel.json'))
+        local_intel = _load_json(os.path.join(DATA_DIR, 'threat_intel.json'))
         cache = _load_json(INTEL_CACHE_FILE)
 
         if not gt_records:
@@ -1444,16 +1575,27 @@ def main():
                 a['env_baseline'] = env_baseline
             # ----------------------------------------
             
-            def _enrich_worker(alert):
-                ip = alert['source_ip']
-                return ip, enrich_ip(ip, alert, local_intel, cache)
-                
+            LOOKUPS['until'] = time.monotonic() + LOOKUP_SECONDS
+            by_ip = collections.defaultdict(list)
+            for index, a in enumerate(alerts):
+                by_ip[a['source_ip']].append(index)
+
+            def _enrich_worker(indexes):
+                """One lookup per address; each alert still gets its own verdict."""
+                out = []
+                for index in indexes:
+                    if out and out[0][1][1] == 'Unverified':  # lookup failed once, do not retry per alert
+                        out.append((index, out[0][1]))
+                    else:
+                        out.append((index, enrich_ip(alerts[index]['source_ip'], alerts[index], local_intel, cache)))
+                return out
+
             intel_results = {}
             with concurrent.futures.ThreadPoolExecutor(max_workers=20) as executor:
-                for ip, (cls, source, details) in executor.map(_enrich_worker, alerts):
-                    intel_results[ip] = (cls, source, details)
+                for rows in executor.map(_enrich_worker, by_ip.values()):
+                    intel_results.update(rows)
 
-        for alert in alerts:
+        for index, alert in enumerate(alerts):
             ip = alert['source_ip']
             start = parse_isoformat(alert['window_start'])
             end = parse_isoformat(alert['window_end'])
@@ -1464,7 +1606,7 @@ def main():
             preset = alert.pop('preset_verdict', None)
 
             if preset and not gt_records:
-                cls, source, details = intel_results[ip]
+                cls, source, details = intel_results[index]
                 manual = source == 'Manual Tag'
                 alert['classification'] = cls if manual else preset
                 alert['classification_source'] = source if manual else alert['detection_confidence']
@@ -1477,7 +1619,7 @@ def main():
                 alert['classification_source'] = 'Ground Truth'
                 alert['intel_details'] = alert.get('dynamic_context', {})
             else:
-                cls, source, details = intel_results[ip]
+                cls, source, details = intel_results[index]
                 alert['classification'] = cls
                 alert['classification_source'] = source
                 alert['intel_details'] = details
@@ -1492,7 +1634,7 @@ def main():
         _save_json(INTEL_CACHE_FILE, cache)
 
     with open(args.output, 'w', encoding='utf-8') as f:
-        json.dump(report, f, indent=2)
+        json.dump(report, f)
     log.info("Report written: %s (%d alerts)", args.output, len(report['alerts']))
 
 

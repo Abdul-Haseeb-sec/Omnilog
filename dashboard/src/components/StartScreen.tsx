@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { AlertCircle, Upload, X } from 'lucide-react'
-import { ACCEPTED_TYPES_TEXT, MAX_UPLOAD_MB } from '../lib'
+import type { Run } from '../lib'
+import { PageHead } from './PageHead'
+import { MAX_UPLOAD_MB, when } from '../lib'
 
 export function StartScreen({
   onChoose,
@@ -9,6 +11,8 @@ export function StartScreen({
   error,
   onDismissError,
   disabled,
+  recent,
+  onOpenRun,
 }: {
   onChoose: () => void
   onDropFile: (file: File) => void
@@ -16,11 +20,17 @@ export function StartScreen({
   error: string | null
   onDismissError: () => void
   disabled: boolean
+  recent: Run[]
+  onOpenRun: (id: string) => void
 }) {
   const [over, setOver] = useState(false)
 
   return (
     <div className="start-wrap">
+      <PageHead
+        title="Analyse a capture or log"
+        note="OmniLog looks for attacks, then shows who was hit, by whom, and the lines that prove it."
+      />
       <section
         className={`drop-card${over ? ' is-over' : ''}`}
         aria-label="Upload capture or log file"
@@ -41,10 +51,8 @@ export function StartScreen({
           if (f && !disabled) onDropFile(f)
         }}
       >
-        <div className="drop-icon" aria-hidden="true">
-          <Upload size={22} strokeWidth={1.75} />
-        </div>
-        <h1>Drop a capture or log</h1>
+        <Upload size={28} strokeWidth={1.5} aria-hidden="true" />
+        <p className="drop-title">Drop a file here</p>
         <div className="drop-actions">
           <button type="button" className="btn primary lg" disabled={disabled} onClick={onChoose}>
             Choose file
@@ -53,22 +61,54 @@ export function StartScreen({
             Try sample auth log
           </button>
         </div>
-        <div className="drop-meta">
-          <span>Accepted: {ACCEPTED_TYPES_TEXT}</span>
-          <span>Maximum file size: {MAX_UPLOAD_MB} MB</span>
-        </div>
       </section>
 
       {error && (
         <div className="start-error" role="alert">
-          <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
-            <AlertCircle size={16} style={{ marginTop: 2, flexShrink: 0 }} aria-hidden="true" />
-            <span>{error}</span>
-          </div>
-          <button type="button" className="icon-btn" style={{ width: 24, height: 24 }} aria-label="Dismiss error" onClick={onDismissError}>
+          <AlertCircle size={16} aria-hidden="true" />
+          <span>{error}</span>
+          <button type="button" className="icon-btn" aria-label="Dismiss error" onClick={onDismissError}>
             <X size={14} aria-hidden="true" />
           </button>
         </div>
+      )}
+
+      <dl className="reads">
+        <div>
+          <dt>Packet captures</dt>
+          <dd>pcap, pcapng, cap, and gz copies of them</dd>
+        </div>
+        <div>
+          <dt>Logs</dt>
+          <dd>Linux auth and syslog, Apache, nginx, Zeek, Suricata, csv, json, txt</dd>
+        </div>
+        <div>
+          <dt>Windows events</dt>
+          <dd>Event Viewer files saved as XML, or JSON exports</dd>
+        </div>
+        <div>
+          <dt>Largest file</dt>
+          <dd>{MAX_UPLOAD_MB} MB</dd>
+        </div>
+      </dl>
+
+      {recent.length > 0 && (
+        <section className="recent" aria-labelledby="recent-title">
+          <h2 id="recent-title">Recent analyses</h2>
+          <ul>
+            {recent.slice(0, 5).map(r => (
+              <li key={r.id}>
+                <button type="button" className="recent-row" onClick={() => onOpenRun(r.id)}>
+                  <span className="mono recent-file">{r.file || r.id}</span>
+                  <span className="muted">
+                    {r.alert_count === 0 ? 'No alerts' : `${r.alert_count.toLocaleString()} ${r.alert_count === 1 ? 'alert' : 'alerts'}`}
+                  </span>
+                  <span className="mono muted">{when(r.timestamp).slice(0, 16)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
     </div>
   )

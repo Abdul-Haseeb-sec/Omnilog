@@ -13,7 +13,7 @@
 - Every host was described as a "Windows host".
 
 ## Added
-- Checks: success after failures, spray across 10+ sources, SQL injection, path traversal, XSS, Log4Shell,
+- Checks: success after failures, password spray, SQL injection, path traversal, XSS, Log4Shell,
   reverse shells, download-and-execute, encoded PowerShell, credential dumping, DNS tunnelling,
   Windows log cleared / policy / account / service / task events.
 - Web access logs and plain text input; HTTP requests inside packet captures.
@@ -22,7 +22,7 @@
 
 ## Limits
 - Not 100% accurate. AlarmCheck uses small synthetic cases, not real-world traffic.
-- Known misses: spray from fewer than 10 sources, comment-split SQL, base64-hidden commands.
+- Known misses: a slow spray from a few addresses over a day, commands hidden by splitting variables.
 - Binary .evtx is not supported (save as XML). Plain text gets signature checks only.
 - Signature alerts mean an attempt was seen, not that it succeeded.
 - Public IPs in alerts are looked up at AlienVault OTX (or AbuseIPDB with a key).

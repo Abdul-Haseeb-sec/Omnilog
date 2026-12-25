@@ -7,11 +7,14 @@ export function CopyButton({
   label = 'Copy',
   copiedLabel = 'Copied',
   className = 'copy-btn',
+  describe,
 }: {
   text: string
   label?: string
   copiedLabel?: string
   className?: string
+  /** Spoken name when "Copy" alone would not say what is copied */
+  describe?: string
 }) {
   const [copied, setCopied] = useState(false)
 
@@ -46,7 +49,7 @@ export function CopyButton({
       type="button"
       className={`${className}${copied ? ' copied' : ''}`}
       onClick={onCopy}
-      aria-label={copied ? copiedLabel : `${label} ${text}`}
+      aria-label={copied ? copiedLabel : (describe ?? label)}
     >
       {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
       <span>{copied ? copiedLabel : label}</span>
@@ -70,7 +73,7 @@ export function CopyField({
       <dd className={present ? (mono ? 'mono' : undefined) : 'missing'}>
         {present ? value : MISSING}
       </dd>
-      {present ? <CopyButton text={String(value)} label="Copy" /> : <span aria-hidden="true" />}
+      {present ? <CopyButton text={String(value)} describe={`Copy ${label}`} /> : <span aria-hidden="true" />}
     </div>
   )
 }

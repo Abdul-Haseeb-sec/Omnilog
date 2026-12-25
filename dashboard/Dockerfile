@@ -1,32 +1,27 @@
-# Build Stage
-FROM node:20-alpine AS builder
+# Build the dashboard
+FROM node:24-alpine AS builder
 
 WORKDIR /app
 
-# Copy package files
 COPY package*.json ./
 RUN npm ci
 
-# Copy project files
 COPY . .
 
-# Accept build arguments for Vite environment variables
-ARG VITE_API_URL
-ARG VITE_API_KEY
-
+# Where the browser finds the API. /api is passed on by nginx (see nginx.conf.template).
+ARG VITE_API_URL=/api
 ENV VITE_API_URL=$VITE_API_URL
-ENV VITE_API_KEY=$VITE_API_KEY
-
-# Build the React app
 RUN npm run build
 
-# Production Stage
+# Serve it
 FROM nginx:alpine
 
-# Copy built static files from builder
+COPY nginx.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=builder /app/dist /usr/share/nginx/html
 
-# Expose Nginx default port
-EXPOSE 80
+ENV MAX_UPLOAD_MB=500
+# Only needed if VITE_API_URL points at another address
+ENV DASHBOARD_CONNECT_SRC=
 
-CMD ["nginx", "-g", "daemon off;"]
+EXPOSE 80
+HEALTHCHECK --interval=30s --timeout=5s --start-period=5s CMD wget -q -O /dev/null http://127.0.0.1/healthz || exit 1

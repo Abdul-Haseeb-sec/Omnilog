@@ -1,10 +1,26 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Download, FileJson, FileSpreadsheet, Moon, Settings, Sun, Trash2, Upload } from 'lucide-react'
-import type { Alert, Report, Run, Severity, UploadProgress, Verdict } from './lib'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import {
+  Bookmark,
+  Download,
+  FileJson,
+  FileSpreadsheet,
+  History,
+  LayoutDashboard,
+  ListChecks,
+  Moon,
+  Network,
+  Settings,
+  ShieldAlert,
+  Sun,
+  Trash2,
+  Upload,
+} from 'lucide-react'
+import type { Alert, AlertFilter, Report, Run, Severity, UploadProgress, Verdict } from './lib'
 import {
   KEY,
   MAX_UPLOAD_BYTES,
   MAX_UPLOAD_MB,
+  NO_FILTER,
   SEVERITIES,
   VERDICT_LABEL,
   api,
@@ -20,10 +36,20 @@ import {
 import { Alerts, Detections, Overview, Sources } from './views'
 import { AnalysingScreen } from './components/AnalysingScreen'
 import { EmptyState } from './components/EmptyState'
+import { PageHead } from './components/PageHead'
 import { StartScreen } from './components/StartScreen'
 
-const TABS = ['Overview', 'Alerts', 'Sources', 'Detections', 'Intel', 'History'] as const
-type Tab = (typeof TABS)[number]
+const REPORT_TABS = [
+  ['Overview', LayoutDashboard],
+  ['Alerts', ShieldAlert],
+  ['Sources', Network],
+  ['Detections', ListChecks],
+] as const
+const SAVED_TABS = [
+  ['History', History, 'History'],
+  ['Intel', Bookmark, 'Addresses'],
+] as const
+type Tab = (typeof REPORT_TABS)[number][0] | (typeof SAVED_TABS)[number][0]
 type Intel = Record<string, { classification: Verdict; source?: string }>
 
 const order = (r: Report): Report => ({
@@ -43,10 +69,20 @@ const savedTheme = () => {
   }
 }
 
+function BrandMark() {
+  return (
+    <svg className="brand-mark" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M3 5h18M3 12h7M15 12h6M3 19h12" stroke="currentColor" strokeWidth="2" fill="none" />
+      <path d="M12.5 8.5v7M18 15.5v7" stroke="var(--mark)" strokeWidth="2.5" fill="none" />
+    </svg>
+  )
+}
+
 export default function App() {
   const [report, setReport] = useState<Report | null>(null)
   const [tab, setTab] = useState<Tab>('Overview')
   const [selected, setSelected] = useState<Alert | null>(null)
+  const [filter, setFilter] = useState<AlertFilter>(NO_FILTER)
   const [busyFile, setBusyFile] = useState('')
   const [progress, setProgress] = useState<UploadProgress>({ phase: 'uploading', loaded: 0, total: 1 })
   const [message, setMessage] = useState<{ text: string; bad?: boolean } | null>(null)
@@ -59,13 +95,12 @@ export default function App() {
     () => savedTheme() || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'),
   )
 
+  const upload = useRef<AbortController | null>(null)
+  const exportButton = useRef<HTMLButtonElement>(null)
   const fileInput = useRef<HTMLInputElement>(null)
   const settingsDialog = useRef<HTMLDialogElement>(null)
   const exportWrap = useRef<HTMLDivElement>(null)
-  const navRef = useRef<HTMLElement>(null)
-  const tabRefs = useRef<Partial<Record<Tab, HTMLButtonElement | null>>>({})
   const scrollByTab = useRef<Partial<Record<Tab, number>>>({})
-  const [indicator, setIndicator] = useState({ x: 0, width: 0, ready: false })
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme
@@ -81,26 +116,37 @@ export default function App() {
     const onDown = (e: MouseEvent) => {
       if (!exportWrap.current?.contains(e.target as Node)) setExportOpen(false)
     }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      setExportOpen(false)
+      exportButton.current?.focus()
+    }
     window.addEventListener('mousedown', onDown)
-    return () => window.removeEventListener('mousedown', onDown)
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('mousedown', onDown)
+      window.removeEventListener('keydown', onKey)
+    }
   }, [exportOpen])
-
-  const measureIndicator = useCallback(() => {
-    const el = tabRefs.current[tab]
-    if (!el || !navRef.current) return
-    setIndicator({ x: el.offsetLeft, width: el.offsetWidth, ready: true })
-  }, [tab])
-
-  useLayoutEffect(() => {
-    measureIndicator()
-    window.addEventListener('resize', measureIndicator)
-    return () => window.removeEventListener('resize', measureIndicator)
-  }, [measureIndicator, report])
 
   const fail = useCallback((e: unknown, onStart = false) => {
     const text = e instanceof Error ? e.message : String(e)
     if (onStart) setStartError(text)
     else setMessage({ text, bad: true })
+  }, [])
+
+  // Past reports are listed on the first screen, so a page reload never hides them
+  useEffect(() => {
+    api<Run[]>('/reports').then(setRuns).catch(e => fail(e, true))
+  }, [fail])
+
+  const show = useCallback((r: Report) => {
+    setReport(order(r))
+    setSelected(null)
+    setFilter(NO_FILTER)
+    scrollByTab.current = {}
+    setTab('Overview')
+    window.scrollTo(0, 0)
   }, [])
 
   const analyse = useCallback(
@@ -116,19 +162,15 @@ export default function App() {
       setBusyFile(f.name)
       setProgress({ phase: 'uploading', loaded: 0, total: f.size || 1 })
       try {
-        const res = await uploadReport(f, setProgress)
-        setReport(order(res))
-        setSelected(null)
-        scrollByTab.current = {}
-        setTab('Overview')
-        window.scrollTo(0, 0)
+        upload.current = new AbortController()
+        show(await uploadReport(f, setProgress, upload.current.signal))
       } catch (e) {
-        fail(e, !report)
+        if (!(e instanceof DOMException && e.name === 'AbortError')) fail(e, !report)
       } finally {
         setBusyFile('')
       }
     },
-    [fail, report],
+    [fail, report, show],
   )
 
   const go = useCallback(
@@ -147,9 +189,11 @@ export default function App() {
   )
 
   const openAlert = useCallback(
-    (a: Alert) => {
+    (a: Alert, query = '') => {
       scrollByTab.current[tab] = window.scrollY
-      setSelected(a)
+      setFilter({ ...NO_FILTER, query })
+      // Several alerts match: show the list rather than jumping into the first one
+      setSelected(query && window.matchMedia('(max-width: 900px)').matches ? null : a)
       setTab('Alerts')
       requestAnimationFrame(() => window.scrollTo(0, 0))
     },
@@ -188,24 +232,29 @@ export default function App() {
 
   const loadRun = (id: string) => {
     api<Report>(`/reports/${id}`)
-      .then(r => {
-        setReport(order(r))
-        setSelected(null)
-        scrollByTab.current = {}
-        setTab('Overview')
-        window.scrollTo(0, 0)
-      })
-      .catch(e => fail(e))
+      .then(show)
+      .catch(e => fail(e, !report && tab === 'Overview'))
   }
 
-  const showReportTabs = Boolean(report)
+  const onSaved = tab === 'History' || tab === 'Intel'
+  const cov = report?.coverage
+
+  const navButton = (t: Tab, Icon: typeof Upload, label: string = t) => (
+    <li key={t}>
+      <button type="button" className="nav-btn" aria-current={tab === t ? 'page' : undefined} onClick={() => go(t)}>
+        <Icon size={18} strokeWidth={1.75} aria-hidden="true" />
+        <span className="nav-label">{label}</span>
+        {t === 'Alerts' && report && <span className="nav-count">{report.alerts.length.toLocaleString()}</span>}
+      </button>
+    </li>
+  )
 
   return (
     <div
       className="app"
       onDragOver={e => {
         e.preventDefault()
-        if (report || tab === 'Intel' || tab === 'History') setDragging(true)
+        if (report || onSaved) setDragging(true)
       }}
       onDragLeave={e => {
         if (!e.currentTarget.contains(e.relatedTarget as Node)) setDragging(false)
@@ -217,110 +266,100 @@ export default function App() {
         if (f && !busyFile) analyse(f)
       }}
     >
+      <a className="skip-link" href="#content">
+        Skip to content
+      </a>
+      <nav className="sidebar" aria-label="Sections">
+        <span className="brand">
+          <BrandMark />
+          <span className="brand-name">OmniLog</span>
+        </span>
+        <h2 className="nav-group" id="nav-report">{report ? 'This report' : 'Start'}</h2>
+        <ul aria-labelledby="nav-report">
+          {report ? REPORT_TABS.map(([t, Icon]) => navButton(t, Icon)) : navButton('Overview', Upload, 'Analyse')}
+        </ul>
+        <h2 className="nav-group" id="nav-saved">Saved</h2>
+        <ul aria-labelledby="nav-saved">{SAVED_TABS.map(([t, Icon, label]) => navButton(t, Icon, label))}</ul>
+      </nav>
+
       <header className="topbar">
-        <div className="topbar-inner">
-          <span className="brand">
-            <span className="brand-mark" aria-hidden="true" />
-            OmniLog
-          </span>
-
-          {showReportTabs && (
-            <nav ref={navRef} className="segmented" aria-label="Sections">
-              <span
-                className="seg-indicator"
-                aria-hidden="true"
-                style={{
-                  width: indicator.width || 0,
-                  transform: `translateX(${indicator.x}px)`,
-                  opacity: indicator.ready ? 1 : 0,
-                }}
-              />
-              {TABS.map(t => (
-                <button
-                  key={t}
-                  ref={el => { tabRefs.current[t] = el }}
-                  type="button"
-                  className="seg-btn"
-                  aria-current={tab === t ? 'page' : undefined}
-                  onClick={() => go(t)}
-                >
-                  <span>{t}</span>
-                  {t === 'Alerts' && report && <span className="seg-count">{report.alerts.length}</span>}
-                </button>
-              ))}
-            </nav>
+        <BrandMark />
+        <div className="case">
+          {report ? (
+            <>
+              <span className="case-file mono" title={cov?.file}>{cov?.file ?? 'Saved report'}</span>
+              <span className="case-meta">
+                {cov?.format && <span>{cov.format}</span>}
+                <span>Analysed {when(report.timestamp).slice(0, 16)} UTC</span>
+              </span>
+            </>
+          ) : (
+            <span className="case-meta">No file open</span>
           )}
-
-          <div className="tools">
-            {report && (
-              <>
-                <div ref={exportWrap} className="menu-wrap">
+        </div>
+        <div className="tools">
+          {report && (
+            <div ref={exportWrap} className="menu-wrap">
+              <button
+                ref={exportButton}
+                type="button"
+                className="btn"
+                aria-label="Export"
+                aria-expanded={exportOpen}
+                onClick={() => setExportOpen(o => !o)}
+              >
+                <Download size={15} aria-hidden="true" />
+                <span className="btn-label">Export</span>
+              </button>
+              {exportOpen && (
+                <div className="menu-pop">
                   <button
                     type="button"
-                    className="btn"
-                    aria-expanded={exportOpen}
-                    aria-haspopup="menu"
-                    onClick={() => setExportOpen(o => !o)}
+                    onClick={() => {
+                      download('omnilog-alerts.csv', 'text/csv', toCsv(report.alerts))
+                      setExportOpen(false)
+                    }}
                   >
-                    <Download size={14} aria-hidden="true" />
-                    Export
+                    <FileSpreadsheet size={15} aria-hidden="true" />
+                    Alerts as CSV
                   </button>
-                  {exportOpen && (
-                    <div className="menu-pop" role="menu">
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => {
-                          download('omnilog-alerts.csv', 'text/csv', toCsv(report.alerts))
-                          setExportOpen(false)
-                        }}
-                      >
-                        <FileSpreadsheet size={14} aria-hidden="true" />
-                        Export CSV
-                      </button>
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => {
-                          download('omnilog-report.json', 'application/json', JSON.stringify(report, null, 2))
-                          setExportOpen(false)
-                        }}
-                      >
-                        <FileJson size={14} aria-hidden="true" />
-                        Export JSON
-                      </button>
-                    </div>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      download('omnilog-report.json', 'application/json', JSON.stringify(report, null, 2))
+                      setExportOpen(false)
+                    }}
+                  >
+                    <FileJson size={15} aria-hidden="true" />
+                    Full report as JSON
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  className="btn primary"
-                  disabled={!!busyFile}
-                  onClick={() => fileInput.current?.click()}
-                >
-                  <Upload size={14} aria-hidden="true" />
-                  Analyse file
-                </button>
-              </>
-            )}
-
+              )}
+            </div>
+          )}
+          {(report || onSaved) && (
             <button
               type="button"
-              className="icon-btn"
-              aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-              onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+              className="btn primary"
+              aria-label="Analyse file"
+              disabled={!!busyFile}
+              onClick={() => fileInput.current?.click()}
             >
-              {theme === 'dark' ? <Sun size={17} aria-hidden="true" /> : <Moon size={17} aria-hidden="true" />}
+              <Upload size={15} aria-hidden="true" />
+              <span className="btn-label">Analyse file</span>
             </button>
-            <button
-              type="button"
-              className="icon-btn"
-              aria-label="Settings"
-              onClick={() => settingsDialog.current?.showModal()}
-            >
-              <Settings size={17} aria-hidden="true" />
-            </button>
-          </div>
+          )}
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+            onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+          >
+            {theme === 'dark' ? <Sun size={17} aria-hidden="true" /> : <Moon size={17} aria-hidden="true" />}
+          </button>
+          <button type="button" className="icon-btn" aria-label="Settings" onClick={() => settingsDialog.current?.showModal()}>
+            <Settings size={17} aria-hidden="true" />
+          </button>
         </div>
       </header>
 
@@ -338,16 +377,16 @@ export default function App() {
       {message && (
         <div className={`toast-bar${message.bad ? ' bad' : ''}`} role="alert">
           <span>{message.text}</span>
-          <button type="button" className="btn ghost" style={{ height: 28 }} onClick={() => setMessage(null)}>
+          <button type="button" className="btn ghost" onClick={() => setMessage(null)}>
             Dismiss
           </button>
         </div>
       )}
 
-      <main>
+      <main id="content" tabIndex={-1}>
         {busyFile ? (
-          <AnalysingScreen fileName={busyFile} progress={progress} />
-        ) : !report ? (
+          <AnalysingScreen fileName={busyFile} progress={progress} onCancel={() => upload.current?.abort()} />
+        ) : !report && !onSaved ? (
           <StartScreen
             onChoose={() => fileInput.current?.click()}
             onDropFile={analyse}
@@ -355,26 +394,33 @@ export default function App() {
             error={startError}
             onDismissError={() => setStartError(null)}
             disabled={!!busyFile}
+            recent={runs}
+            onOpenRun={loadRun}
           />
         ) : (
           <>
-            <div className="tab-panel" hidden={tab !== 'Overview'}>
-              <Overview report={report} open={openAlert} />
-            </div>
-            <div className="tab-panel" hidden={tab !== 'Alerts'}>
-              <Alerts alerts={report.alerts} selected={selected} select={setSelected} tag={tag} active={tab === 'Alerts'} />
-            </div>
-            <div className="tab-panel" hidden={tab !== 'Sources'}>
-              <Sources alerts={report.alerts} open={openAlert} />
-            </div>
-            <div className="tab-panel" hidden={tab !== 'Detections'}>
-              <Detections checks={report.checks ?? []} alerts={report.alerts} />
-            </div>
+            {report && (
+              <>
+                <div className="tab-panel" hidden={tab !== 'Overview'}>
+                  <Overview report={report} open={openAlert} />
+                </div>
+                <div className="tab-panel" hidden={tab !== 'Alerts'}>
+                  <Alerts alerts={report.alerts} selected={selected} select={setSelected} tag={tag} filter={filter} setFilter={setFilter} />
+                </div>
+                <div className="tab-panel" hidden={tab !== 'Sources'}>
+                  <Sources alerts={report.alerts} open={openAlert} />
+                </div>
+                <div className="tab-panel" hidden={tab !== 'Detections'}>
+                  <Detections checks={report.checks ?? []} alerts={report.alerts} />
+                </div>
+              </>
+            )}
             <div className="tab-panel" hidden={tab !== 'Intel'}>
+              <PageHead title="Saved addresses" note="Addresses you marked. Every new analysis uses these verdicts." />
               {Object.keys(intel).length === 0 ? (
                 <EmptyState
-                  title="No saved intel tags"
-                  description="Mark an IP address as malicious or safe from an alert detail panel and it will appear here."
+                  title="No saved addresses"
+                  description="Open an alert and mark its address malicious or safe. It will be listed here."
                 />
               ) : (
                 <div className="data-table-wrap">
@@ -384,16 +430,16 @@ export default function App() {
                         <th>Address</th>
                         <th>Verdict</th>
                         <th>Source</th>
-                        <th />
+                        <th><span className="sr-only">Action</span></th>
                       </tr>
                     </thead>
                     <tbody>
                       {Object.entries(intel).map(([ip, v]) => (
                         <tr key={ip}>
-                          <td className="mono">{ip}</td>
-                          <td>{VERDICT_LABEL[v.classification]}</td>
-                          <td className="muted">{v.source || 'Manual Tag'}</td>
-                          <td style={{ textAlign: 'right' }}>
+                          <td data-label="Address" className="mono">{ip}</td>
+                          <td data-label="Verdict">{VERDICT_LABEL[v.classification]}</td>
+                          <td data-label="Source" className="muted">{v.source || 'Manual Tag'}</td>
+                          <td className="cell-action">
                             <button
                               type="button"
                               className="icon-btn"
@@ -411,6 +457,7 @@ export default function App() {
               )}
             </div>
             <div className="tab-panel" hidden={tab !== 'History'}>
+              <PageHead title="History" note="Every report saved on this server, newest first." />
               {runs.length === 0 ? (
                 <EmptyState
                   title="No saved analyses yet"
@@ -424,16 +471,16 @@ export default function App() {
                         <th>Analysed (UTC)</th>
                         <th>File</th>
                         <th>Alerts</th>
-                        <th />
+                        <th><span className="sr-only">Action</span></th>
                       </tr>
                     </thead>
                     <tbody>
                       {runs.map(r => (
                         <tr key={r.id}>
-                          <td className="mono">{when(r.timestamp)}</td>
-                          <td className="mono">{r.file || r.id}</td>
-                          <td className="mono">{r.alert_count}</td>
-                          <td style={{ textAlign: 'right' }}>
+                          <td data-label="Analysed (UTC)" className="mono">{when(r.timestamp)}</td>
+                          <td data-label="File" className="mono">{r.file || r.id}</td>
+                          <td data-label="Alerts" className="mono">{r.alert_count}</td>
+                          <td className="cell-action">
                             <button type="button" className="btn" onClick={() => loadRun(r.id)}>
                               Open
                             </button>
@@ -469,11 +516,12 @@ export default function App() {
             <input
               className="input"
               type="password"
+              autoComplete="off"
               defaultValue={readKey()}
               placeholder="Only if your server sets API_KEY"
             />
           </label>
-          <p className="t-13 muted" style={{ marginTop: 8 }}>
+          <p className="t-13 muted">
             Saved locally in this browser and sent in the X-API-Key header.
           </p>
           <div className="dialog-actions">

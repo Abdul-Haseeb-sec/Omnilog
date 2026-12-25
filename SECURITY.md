@@ -11,6 +11,11 @@ startup warning.
 - **API-Key Authentication:** Setting `API_KEY` enforces `X-API-Key` validation
   (constant-time comparison via `hmac.compare_digest`) across `/upload`,
   `/mark_intel`, `/threat_intel`, and `/reports`.
+- **Private by Default:** Docker Compose publishes the dashboard and API on
+  `127.0.0.1` only, and the server refuses to start with `OMNILOG_BIND` open to
+  the network and no `API_KEY`. The dashboard sends a Content-Security-Policy.
+- **Clean Images:** `.dockerignore` keeps `.env`, saved reports and captures out
+  of the container images. The server runs as a non-root user.
 - **CORS Restrictions:** Allowed origins are restricted to `CORS_ORIGINS`
   (defaults to `http://localhost:5173,http://127.0.0.1:5173`).
 - **Upload Hardening:** Filenames are sanitized via `werkzeug.utils.secure_filename`,
@@ -31,8 +36,11 @@ startup warning.
 
 Before exposing OmniLog beyond `localhost`:
 
-1. Set a strong, randomly generated `API_KEY` in `.env`.
-2. Configure `CORS_ORIGINS` to your exact dashboard origin(s).
+1. Set a strong, randomly generated `API_KEY` in `.env`. Do not set
+   `VITE_API_KEY`: it is built into public JavaScript. Enter the key under
+   **Settings** in the dashboard instead.
+2. If the dashboard and API are on different addresses, set `CORS_ORIGINS` to
+   your exact dashboard origin(s). Docker Compose uses one address.
 3. Terminate TLS at a reverse proxy (nginx, Caddy, Cloudflare, etc.).
 4. Set `TRUST_PROXY_HEADERS=1` **only** when running behind a trusted reverse
    proxy that overwrites `X-Forwarded-For`.
@@ -45,7 +53,8 @@ Before exposing OmniLog beyond `localhost`:
 Public IP addresses observed in alerts may be queried against AlienVault OTX
 (or AbuseIPDB if `ABUSEIPDB_API_KEY` is configured) for threat-intelligence
 enrichment. Do not upload captures containing sensitive internal metadata if
-outbound enrichment is not permitted in your environment.
+outbound enrichment is not permitted in your environment, or set
+`REPUTATION_LOOKUPS=0` to turn these lookups off.
 
 ## Reporting a Vulnerability
 
