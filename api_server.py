@@ -45,6 +45,7 @@ def _load_malware_signatures():
                         'confidence': sig.get('confidence', 'Signature Match'),
                         'parser': sig.get('parser'),
                         'whole_request': sig.get('type') == 'http_request',
+                        'name_only': sig.get('name_only', False),
                     })
             _log.info("Loaded %d malware signatures", len(sigs))
         except Exception as e:
@@ -241,6 +242,11 @@ def _signature_view(data: bytes, sport: int) -> bytes:
     return data
 
 
+# Ports where people write to each other, so a family's name is just a word
+MESSAGE_PORTS = frozenset({25, 110, 143, 465, 587, 993, 995, 5222, 6667})
+STREAM_TAIL = 1024  # bytes kept to catch a signature split across packets
+
+
 def _account_full_names(payload: bytes):
     """(account, "First Last") pairs that sit next to each other as UTF-16 strings."""
     text = [m.group().decode('utf-16le') for m in re.finditer(rb"(?:[A-Za-z0-9._' -]\x00){3,}", payload)]
@@ -262,6 +268,8 @@ def extract_pcap_to_jsonl(pcap_path: str, output_path: str) -> dict:
     strong_sigs = [s for s in _MALWARE_SIGS if s['confidence'] != 'Weak Heuristic']  # weak ones never raise an alert
     connections: dict = {}    # (client, port, server, port) -> sequence number of its SYN
     ftp_logins = {}  # flow -> (user name, password was just sent)
+    tails = {}  # flow -> (next sequence number, end of what was searched)
+    web_replies = set()  # flows carrying a web page on any port
 
     client_users: dict = {}   # ip -> account names that IP itself used
     looked_up: list = []      # (ip, account, full name) returned by a server
@@ -723,8 +731,21 @@ def extract_pcap_to_jsonl(pcap_path: str, output_path: str) -> dict:
 
                         view = _signature_view(tcp.data, tcp.sport) if tcp.data else b''
                         request = tcp.data if tcp.data.startswith(HTTP_METHODS) else b''
+                        if tcp.data.startswith(b'HTTP/1.'):
+                            web_replies.add(flow)
+                        elif flow in web_replies:
+                            view = b''  # more of the same page
+                        expected, tail = tails.get(flow, (None, b''))
+                        joined = tail + view if view and expected == tcp.seq else view
+                        if tcp.data:
+                            if len(tails) >= 20_000: tails.clear()
+                            tails[flow] = ((tcp.seq + len(tcp.data)) & 0xFFFFFFFF, joined[-STREAM_TAIL:])
+                        in_message = tcp.sport in MESSAGE_PORTS or tcp.dport in MESSAGE_PORTS
+
                         for sig in strong_sigs if view else ():
-                            if sig['pattern'].search(request if sig['whole_request'] else view):
+                            if sig['name_only'] and in_message:
+                                continue
+                            if sig['pattern'].search(request if sig['whole_request'] else joined):
                                 malware_name = sig['family']
                                 malware_confidence = sig['confidence']
                                 break
