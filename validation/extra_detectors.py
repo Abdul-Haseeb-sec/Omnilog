@@ -902,7 +902,7 @@ def _parties(alert):
         }
         attacker = {
             "ip": dest
-            if alert.get("detection_type") in ("data_exfiltration", "regular_checkins") and _is_ip(dest)
+            if alert.get("detection_type") in ("data_exfiltration", "regular_checkins", "malware_beacon") and _is_ip(dest)
             else None
         }
     return tuple({k: v for k, v in side.items() if v} for side in (victim, attacker))
@@ -940,6 +940,8 @@ def describe(alert):
         action=action,
         victim=victim,
         attacker=attacker,
+        # The only address "mark safe" may tag. None when the alert accuses no address.
+        tag_ip=attacker.get("ip"),
         time_known=not alert["window_start"].startswith("1970-01-01T00:00:00"),
     )
 

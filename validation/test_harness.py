@@ -1555,6 +1555,14 @@ def enrich_ip(ip, alert_data, local_intel, cache):
     return 'UNKNOWN', 'Unverified', {}
 
 
+def _tags_for(alert, local_intel):
+    """Your tag applies to the address an alert accuses, never to your own machine in the same alert."""
+    source = alert['source_ip']
+    if alert.get('tag_ip') == source:
+        return local_intel
+    return {k: v for k, v in local_intel.items() if k != source}
+
+
 # ── Ground Truth ───────────────────────────────────────────────────────────────
 
 def load_ground_truth(gt_path):
@@ -1624,6 +1632,9 @@ def main():
             if times:
                 gt_start, gt_end = min(times), max(times)
 
+        for alert in alerts:
+            extra_detectors.describe(alert)
+
         local_intel = _load_json(os.path.join(DATA_DIR, 'threat_intel.json'))
         cache = _load_json(INTEL_CACHE_FILE)
 
@@ -1656,7 +1667,7 @@ def main():
                     if out and out[0][1][1] == 'Unverified':  # lookup failed once, do not retry per alert
                         out.append((index, out[0][1]))
                     else:
-                        out.append((index, enrich_ip(alerts[index]['source_ip'], alerts[index], local_intel, cache)))
+                        out.append((index, enrich_ip(alerts[index]['source_ip'], alerts[index], _tags_for(alerts[index], local_intel), cache)))
                 return out
 
             intel_results = {}
@@ -1664,6 +1675,7 @@ def main():
                 for rows in executor.map(_enrich_worker, by_ip.values()):
                     intel_results.update(rows)
 
+        remote_seen = {}
         for index, alert in enumerate(alerts):
             ip = alert['source_ip']
             start = parse_isoformat(alert['window_start'])
@@ -1671,7 +1683,6 @@ def main():
             det_type = alert.get('detection_type', 'generic_error')
             alert['detection_label'] = DETECTION_LABELS.get(det_type, det_type)
 
-            extra_detectors.describe(alert)
             preset = alert.pop('preset_verdict', None)
 
             if preset and not gt_records:
@@ -1692,6 +1703,17 @@ def main():
                 alert['classification'] = cls
                 alert['classification_source'] = source
                 alert['intel_details'] = details
+
+            remote = alert.get('tag_ip')
+            if not gt_records and remote and remote != ip and alert['classification_source'] != 'Manual Tag':
+                if remote not in remote_seen:
+                    remote_seen[remote] = enrich_ip(remote, {}, local_intel, cache)
+                cls, source, details = remote_seen[remote]
+                if source == 'Manual Tag' or cls == 'TRUE POSITIVE':
+                    alert['classification'], alert['classification_source'] = cls, source
+                if not ipaddress.ip_address(remote).is_private:
+                    alert['intel_details'] = {**alert['intel_details'], 'remote_address': remote,
+                                              'remote_reputation': f'{cls} ({source})'}
 
             report['alerts'].append(alert)
             sym = '+' if alert['classification'] == 'TRUE POSITIVE' else (
