@@ -206,10 +206,11 @@ class TestEvaluateRules:
         assert len(alerts) == 1
         assert alerts[0]['detection_type'] == 'http_error'
 
-    def test_missing_ts_skipped(self):
+    def test_missing_ts_still_counted(self):
         events = [{'id.orig_h': '1.1.1.1', 'auth_success': False}] * 20  # No ts field
-        alerts = evaluate_rules(iter(events), threshold=15, window_hours=1)
-        assert len(alerts) == 0
+        stats = {}
+        alerts = evaluate_rules(iter(events), threshold=15, stats=stats)
+        assert len(alerts) == 1 and stats['untimed'] == 20
 
     def test_pcap_heuristic_confidence(self):
         events = [{'ts': str(1000 + i), 'id.orig_h': '5.5.5.5', 'auth_success': False, 'pcap_event': 'syn'} for i in range(15)]
