@@ -39,6 +39,7 @@ export interface Coverage {
   read: number | null
   used: number | null
   truncated?: boolean
+  untimed?: number
 }
 
 export interface Report {
@@ -211,6 +212,7 @@ export function isIncomplete(report: Report | null, failed = false): boolean {
   if (format === 'Plain text') return true
   if (used != null && read != null && used < read) return true
   if (report.coverage.truncated) return true
+  if (report.coverage.untimed) return true
   return false
 }
 

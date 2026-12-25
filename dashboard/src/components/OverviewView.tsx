@@ -277,6 +277,12 @@ export function OverviewView({
               Incomplete check: {skippedText(skipped, cov.format)} not understood and could not be checked.
             </p>
           )}
+          {!!cov.untimed && (
+            <p className="coverage-notice">
+              {cov.untimed.toLocaleString()} records had no readable date. Failed logins among them were still counted,
+              but timing checks may have missed activity. Use dates like 2026-12-25 14:30:00.
+            </p>
+          )}
           {cov.truncated && (
             <p className="coverage-notice">
               Incomplete check: the capture ends part way through a packet. Everything before that point was checked.
