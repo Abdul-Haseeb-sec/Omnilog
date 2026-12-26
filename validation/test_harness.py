@@ -95,6 +95,11 @@ class DetectionRule:
                     return False
                 continue
                 
+            if modifier == 'contains':
+                if not any(str(x).lower() in str(val).lower() for x in (v if isinstance(v, list) else [v])):
+                    return False
+                continue
+
             if isinstance(v, list):
                 if str(val).lower() not in [str(x).lower() for x in v]:
                     return False
