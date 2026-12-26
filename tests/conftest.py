@@ -2,7 +2,11 @@
 import atexit
 import os
 import shutil
+import sys
 import tempfile
+
+_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path[:0] = [_ROOT, os.path.join(_ROOT, "validation")]  # so each test file also runs on its own
 
 _DATA = tempfile.mkdtemp(prefix="omnilog-tests-")
 os.environ["OMNILOG_DATA_DIR"] = _DATA
