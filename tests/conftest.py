@@ -12,4 +12,5 @@ _DATA = tempfile.mkdtemp(prefix="omnilog-tests-")
 os.environ["OMNILOG_DATA_DIR"] = _DATA
 # A key in the developer's .env would turn every request in the tests into a 401.
 os.environ["API_KEY"] = ""
+os.environ["REPUTATION_LOOKUPS"] = "0"  # no test may depend on, or send anything to, an online service
 atexit.register(shutil.rmtree, _DATA, ignore_errors=True)
