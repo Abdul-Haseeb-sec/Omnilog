@@ -653,7 +653,7 @@ class Observer:
         ):
             labels = query.rstrip(".").split(".")
             sub, parent = "".join(labels[:-2]), ".".join(labels[-2:])
-            if len(sub) >= 30 and _entropy(sub) >= 3.5:
+            if len(sub) >= 30 and _entropy(sub) >= 3.5 and parent.lower() not in PROVIDER_DOMAINS:
                 self.tunnel[(source, parent)].setdefault(query, r)
 
     def _contact(self, r, pair):
