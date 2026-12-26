@@ -17,6 +17,9 @@ otx_cache.json
 .playwright-mcp
 dashboard
 tests
+alarmcheck
+benchmark
+docs
 **/node_modules
 **/__pycache__
 **/.pytest_cache
