@@ -115,6 +115,7 @@ def time_limit(size_bytes):
     """Seconds an analysis may run: SUBPROCESS_TIMEOUT, or 1.5 s per MB when that is longer."""
     return max(SUBPROCESS_TIMEOUT, min(MAX_ANALYSIS_SECONDS, int(size_bytes / (1024 * 1024) * 1.5)))
 API_KEY = os.getenv("API_KEY")
+PUBLIC_DEMO = os.getenv("PUBLIC_DEMO") == "1"  # analyse files for anyone, and keep nothing
 
 ALLOWED_EXTENSIONS = ('.log', '.csv', '.tsv', '.json', '.jsonl', '.gz', '.txt', '.pcap', '.pcapng', '.cap', '.xml')
 VALID_CLASSIFICATIONS = frozenset({"TRUE POSITIVE", "FALSE POSITIVE"})
@@ -184,6 +185,11 @@ def require_api_key():
         provided_key = request.headers.get('X-API-Key')
         if not provided_key or not hmac.compare_digest(provided_key, API_KEY):
             return jsonify({'error': 'Unauthorized: Invalid or missing API key'}), 401
+
+    if PUBLIC_DEMO and is_protected and request.path != '/upload':
+        if request.method == 'GET' and request.path in ('/reports', '/threat_intel'):
+            return jsonify([] if request.path == '/reports' else {})
+        return jsonify({'error': 'This public demo saves nothing. Run OmniLog yourself to keep reports and tags.'}), 403
 
 
 # ── PCAP Linktype Constants ────────────────────────────────────────────────────
@@ -949,7 +955,7 @@ def is_rate_limited(ip, limit=10, window=60):
 @app.route('/health', methods=['GET'])
 def health():
     """Liveness check for hosting platforms. Needs no key; tells the dashboard the upload limit."""
-    return jsonify({'status': 'ok', 'max_upload_mb': MAX_UPLOAD_MB}), 200
+    return jsonify({'status': 'ok', 'max_upload_mb': MAX_UPLOAD_MB, 'demo': PUBLIC_DEMO}), 200
 
 
 @app.route('/upload', methods=['POST'])
@@ -1075,8 +1081,11 @@ def upload_file():
             'untimed': report.get('untimed_records', 0),
         }
 
-        # Persist to run history
         report['request_id'] = request_id
+        if PUBLIC_DEMO:
+            return jsonify(report), 200
+
+        # Persist to run history
         history_path = os.path.join(REPORTS_DIR, f"{request_id}.json")
         try:
             with open(history_path, 'w', encoding='utf-8') as hf:
