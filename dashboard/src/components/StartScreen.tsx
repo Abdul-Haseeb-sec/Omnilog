@@ -12,6 +12,7 @@ export function StartScreen({
   disabled,
   recent,
   maxMb,
+  demo,
   onOpenRun,
 }: {
   onChoose: () => void
@@ -22,6 +23,7 @@ export function StartScreen({
   disabled: boolean
   recent: Run[]
   maxMb: number
+  demo: boolean
   onOpenRun: (id: string) => void
 }) {
   const [over, setOver] = useState(false)
@@ -75,6 +77,12 @@ export function StartScreen({
       <p className="field-sub">
         Packet captures, Zeek, Suricata, Windows, Linux and web server logs, up to {maxMb} MB
       </p>
+      {demo && (
+        <p className="field-sub">
+          Public demo: files are analysed on a Vercel server and not saved. Don't upload private data.{' '}
+          <a href="https://github.com/Abdul-Haseeb-sec/Omnilog">Run it yourself</a> for bigger files.
+        </p>
+      )}
       </div>
 
       {recent.length > 0 && (

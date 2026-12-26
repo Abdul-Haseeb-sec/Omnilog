@@ -404,6 +404,7 @@ td.raised { font-weight: 650; white-space: nowrap; }
 .drop-title { font-size: 1.1875rem; font-weight: 550; }
 .drop-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 10px; }
 .start .field-sub { margin-top: 24px; font-size: 0.9375rem; }
+.field-sub a { color: #fff; }
 .start-error { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; width: min(640px, 100%); margin-top: 16px; padding: 8px 8px 8px 18px; border-radius: var(--r-lg); background: #fff; color: #ae1732; text-align: left; overflow-wrap: anywhere; }
 .start-error .icon-btn { color: inherit; }
 

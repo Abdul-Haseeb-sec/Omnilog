@@ -94,6 +94,7 @@ export default function App() {
   const [intel, setIntel] = useState<Intel>({})
   const [runs, setRuns] = useState<Run[]>([])
   const [maxMb, setMaxMb] = useState(DEFAULT_UPLOAD_MB)
+  const [demo, setDemo] = useState(false)
   const [dragging, setDragging] = useState(false)
   const [exportOpen, setExportOpen] = useState(false)
   const [theme, setTheme] = useState(
@@ -144,7 +145,12 @@ export default function App() {
   useEffect(() => {
     api<Run[]>('/reports').then(setRuns).catch(e => fail(e, true))
     // The default stays if this fails; the server enforces its limit either way
-    api<{ max_upload_mb?: number }>('/health').then(h => h.max_upload_mb && setMaxMb(h.max_upload_mb)).catch(() => {})
+    api<{ max_upload_mb?: number; demo?: boolean }>('/health')
+      .then(h => {
+        if (h.max_upload_mb) setMaxMb(h.max_upload_mb)
+        setDemo(!!h.demo)
+      })
+      .catch(() => {})
   }, [fail])
 
   const show = useCallback((r: Report) => {
@@ -397,6 +403,7 @@ export default function App() {
             disabled={!!busyFile}
             recent={runs}
             maxMb={maxMb}
+            demo={demo}
             onOpenRun={loadRun}
           />
         ) : (
