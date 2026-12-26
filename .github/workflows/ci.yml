@@ -2,56 +2,58 @@ name: CI
 
 on:
   push:
-    branches: [ "main" ]
+    branches: ["main"]
   pull_request:
-    branches: [ "main" ]
+    branches: ["main"]
+
+permissions:
+  contents: read
 
 jobs:
   test:
+    name: Tests (Python ${{ matrix.python }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12"]
     steps:
-    - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-    - name: Set up Python
-      uses: actions/setup-python@v5
-      with:
-        python-version: "3.11"
-        cache: "pip"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
 
-    - name: Install dependencies
-      run: |
-        python -m pip install --upgrade pip
-        pip install -r requirements.txt
-        pip install pytest
+      - name: Install dependencies
+        run: pip install -r requirements.txt pytest
 
-    - name: Run Python Unit Tests
-      run: |
-        python -m pytest tests/ -v
+      - name: Run the test suite
+        run: python -m pytest tests/ -v
 
-  lint:
+      - name: Run the detection scorecard
+        run: python alarmcheck/run.py
+
+  dashboard:
+    name: Dashboard
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: dashboard
     steps:
-    - uses: actions/checkout@v4
-    
-    - name: Setup Node.js
-      uses: actions/setup-node@v4
-      with:
-        node-version: "24"
-        cache: "npm"
-        cache-dependency-path: dashboard/package-lock.json
-        
-    - name: Install Frontend Dependencies
-      working-directory: dashboard
-      run: npm ci
+      - uses: actions/checkout@v4
 
-    - name: Run oxlint
-      working-directory: dashboard
-      run: npm run lint
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: dashboard/package-lock.json
 
-    - name: Type Check
-      working-directory: dashboard
-      run: npx tsc -b
+      - name: Install dependencies
+        run: npm ci
 
-    - name: Build
-      working-directory: dashboard
-      run: npm run build
+      - name: Lint
+        run: npm run lint
+
+      - name: Type check and build
+        run: npm run build
