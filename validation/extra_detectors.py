@@ -142,6 +142,20 @@ CHECKS = {
         "A computer contacted the same outside address at even intervals. Ordinary software does this too, but so does hidden remote-control malware.",
         "Find out which program is connecting and whether you recognise the address.",
     ),
+    "unanswered_calls": (
+        "Keeps calling an address that does not answer",
+        "medium",
+        "T1071",
+        "A computer tried the same outside address hundreds of times and mostly got no answer. Malware does this when its control server is gone.",
+        "Find out which program is connecting. If nobody recognises the address, scan the computer.",
+    ),
+    "server_rotation": (
+        "Rotating between a few outside servers",
+        "medium",
+        "T1008",
+        "Most of a computer's outside connections went to a short list of addresses, each contacted hundreds of times. Malware does this to keep a spare control server.",
+        "Find out which program is connecting. If nobody recognises the addresses, isolate and scan the computer.",
+    ),
     "audit_log_cleared": (
         "Security log cleared",
         "critical",
@@ -411,6 +425,15 @@ CHECKIN_MIN = 20  # connections to one address
 CHECKIN_MIN_GAP, CHECKIN_MAX_GAP = 5, 7200  # seconds between them
 CHECKIN_JITTER = 0.15  # how uneven the gaps may be, as a share of the usual gap
 MAX_CHECKIN_PAIRS = 50_000  # bounds memory on scans
+UNANSWERED_MIN, UNANSWERED_SHARE = 300, 0.8  # failed tries to one address, and their share of all tries
+ROTATION_MIN_SERVERS, ROTATION_MIN_EACH, ROTATION_SHARE = 3, 300, 0.6
+# Names under these belong to the provider, so nobody else can run the name server a DNS tunnel needs.
+# The last three are antivirus lookups, which put file fingerprints in the name.
+PROVIDER_DOMAINS = (
+    "amazonaws.com", "cloudfront.net", "akamai.net", "akamaiedge.net", "akamaized.net", "edgekey.net", "edgesuite.net",
+    "fastly.net", "azure.com", "azureedge.net", "cloudapp.net", "trafficmanager.net", "windows.net", "googleusercontent.com",
+    "mcafee.com", "sophosxl.net", "avast.com",
+)  # fmt: skip
 LOCAL_NETWORKS = [
     ipaddress.ip_network(n)
     for n in (
@@ -527,6 +550,8 @@ class Observer:
             dict
         )  # (source, parent) -> {name: record}
         self.checkins = {}  # (source, dest, port) -> latest connections
+        self.contacts = {}  # (source, dest, port) -> tries, failures and latest records, TCP only
+        self.capture_shows_answers = False
 
     def _add(self, check, source, record, dest=""):
         hit = self.hits.setdefault(
@@ -585,6 +610,9 @@ class Observer:
             if pair in self.checkins or len(self.checkins) < MAX_CHECKIN_PAIRS:
                 self.checkins.setdefault(pair, collections.deque(maxlen=500)).append(r)
 
+        if _is_outside(dest) and str(r.get("proto") or "tcp").lower() == "tcp":
+            self._contact(r, (source, dest, str(r.get("id.resp_p"))))
+
         if r.get("ids_signature"):
             hit = self._add("ids_alert", source, r, dest)
             if str(r.get("ids_severity")) == "1":
@@ -627,6 +655,49 @@ class Observer:
             sub, parent = "".join(labels[:-2]), ".".join(labels[-2:])
             if len(sub) >= 30 and _entropy(sub) >= 3.5:
                 self.tunnel[(source, parent)].setdefault(query, r)
+
+    def _contact(self, r, pair):
+        event, state = r.get("pcap_event"), r.get("conn_state")
+        if event == "answered":
+            self.capture_shows_answers = True
+            if pair in self.contacts:
+                self.contacts[pair]["failed"] -= 1
+        elif event == "syn" or state:
+            if pair not in self.contacts:
+                if len(self.contacts) >= MAX_CHECKIN_PAIRS:
+                    return
+                self.contacts[pair] = {"tries": 0, "failed": 0, "from_capture": event == "syn",
+                                       "records": collections.deque(maxlen=MAX_EVIDENCE), "start": _ts(r)}
+            seen = self.contacts[pair]
+            seen["tries"] += 1
+            # In a capture every try counts as failed until the answer turns up
+            seen["failed"] += event == "syn" or state in ("S0", "REJ", "RSTOS0")
+            seen["records"].append(r)
+
+    def _repeated_contacts(self):
+        """Dead or rotating control servers, seen from how often one computer calls out."""
+        totals, busy = collections.Counter(), collections.defaultdict(list)
+        for (source, dest, _port), seen in self.contacts.items():
+            totals[source] += seen["tries"]
+            if seen["tries"] >= ROTATION_MIN_EACH:
+                busy[source].append((dest, seen))
+            readable = self.capture_shows_answers or not seen["from_capture"]
+            if readable and seen["failed"] >= UNANSWERED_MIN and seen["failed"] >= UNANSWERED_SHARE * seen["tries"]:
+                self._add_contact("unanswered_calls", source, seen, dest)
+        for source, servers in busy.items():
+            addresses = {dest for dest, _ in servers}
+            share = sum(seen["tries"] for _, seen in servers) / totals[source]
+            if len(addresses) >= ROTATION_MIN_SERVERS and share >= ROTATION_SHARE:
+                for _, seen in servers:
+                    self._add_contact("server_rotation", source, seen, f"{len(addresses)} addresses")
+
+    def _add_contact(self, check, source, seen, dest):
+        """Keep a few records of each address, but count every try."""
+        for record in list(seen["records"])[-10:]:
+            hit = self._add(check, source, record, dest)
+        hit["count"] += seen["tries"] - min(10, len(seen["records"]))
+        if seen["start"] is not None:
+            hit["start"] = min(hit["start"] or seen["start"], seen["start"])
 
     def _login(self, source, target, dest, r):
         """A login worked: was it guessed, or did someone just mistype first?"""
@@ -701,6 +772,7 @@ class Observer:
             if self._regular(records):
                 for record in records:
                     self._add("regular_checkins", source, record, dest)
+        self._repeated_contacts()
         for (source, _parent), names in self.tunnel.items():
             if len(names) >= 15:
                 for record in names.values():
@@ -902,7 +974,7 @@ def _parties(alert):
         }
         attacker = {
             "ip": dest
-            if alert.get("detection_type") in ("data_exfiltration", "regular_checkins", "malware_beacon") and _is_ip(dest)
+            if alert.get("detection_type") in ("data_exfiltration", "regular_checkins", "malware_beacon", "unanswered_calls") and _is_ip(dest)
             else None
         }
     return tuple({k: v for k, v in side.items() if v} for side in (victim, attacker))
