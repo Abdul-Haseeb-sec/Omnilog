@@ -18,7 +18,7 @@ export function AnalysingScreen({
     <div className="field start">
       <section className="progress-card" role="status" aria-live="polite">
           <h1>{uploading ? `Uploading ${fileName}` : `Analysing ${fileName}`}</h1>
-          
+
         <div className="progress-track" aria-hidden="true">
           {uploading ? (
             <div className="progress-fill" style={{ transform: `scaleX(${ratio})` }} />
