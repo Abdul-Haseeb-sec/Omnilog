@@ -1,0 +1,1653 @@
+[
+ {
+  "name": "CTU-IoT-Malware-Capture-20-1",
+  "label": "malware",
+  "malware": "Torii",
+  "files": [
+   {
+    "file": "CTU-IoT-Malware-Capture-20-1__conn.log.labeled",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/IoT-23-Dataset/IndividualScenarios/CTU-IoT-Malware-Capture-20-1/bro/conn.log.labeled",
+    "sha256": "ef48ad72f65efd13d517223e61e4d877ba53a082ddb8159324b18d3f310d0711"
+   }
+  ],
+  "host": "192.168.100.103",
+  "set": "practice"
+ },
+ {
+  "name": "CTU-IoT-Malware-Capture-21-1",
+  "label": "malware",
+  "malware": "Torii",
+  "files": [
+   {
+    "file": "CTU-IoT-Malware-Capture-21-1__conn.log.labeled",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/IoT-23-Dataset/IndividualScenarios/CTU-IoT-Malware-Capture-21-1/bro/conn.log.labeled",
+    "sha256": "b63db259aead078f50fc150aa97ace4d1f69576e1245334962759d978ce437eb"
+   }
+  ],
+  "host": "192.168.100.113",
+  "set": "practice"
+ },
+ {
+  "name": "CTU-IoT-Malware-Capture-34-1",
+  "label": "malware",
+  "malware": "Mirai",
+  "files": [
+   {
+    "file": "CTU-IoT-Malware-Capture-34-1__conn.log.labeled",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/IoT-23-Dataset/IndividualScenarios/CTU-IoT-Malware-Capture-34-1/bro/conn.log.labeled",
+    "sha256": "d69e49b2aae8c1bd33286936531658202dec47d989f0439bad3f8be180467a6e"
+   }
+  ],
+  "host": "192.168.1.195",
+  "set": "practice"
+ },
+ {
+  "name": "CTU-IoT-Malware-Capture-42-1",
+  "label": "malware",
+  "malware": "Trojan (unnamed)",
+  "files": [
+   {
+    "file": "CTU-IoT-Malware-Capture-42-1__conn.log.labeled",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/IoT-23-Dataset/IndividualScenarios/CTU-IoT-Malware-Capture-42-1/bro/conn.log.labeled",
+    "sha256": "269fa1b22d9a37e159cf41b81a213a0032d21306f5d39b4c20cb0d211b04e8aa"
+   }
+  ],
+  "host": "192.168.1.197",
+  "set": "practice"
+ },
+ {
+  "name": "CTU-IoT-Malware-Capture-44-1",
+  "label": "malware",
+  "malware": "Mirai",
+  "files": [
+   {
+    "file": "CTU-IoT-Malware-Capture-44-1__conn.log.labeled",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/IoT-23-Dataset/IndividualScenarios/CTU-IoT-Malware-Capture-44-1/bro/conn.log.labeled",
+    "sha256": "12cd99bcda78140dd5f31cf3d786642f150e42e0ebc3599190f35314e406f71f"
+   }
+  ],
+  "host": "192.168.1.199",
+  "set": "practice"
+ },
+ {
+  "name": "CTU-IoT-Malware-Capture-8-1",
+  "label": "malware",
+  "malware": "Hakai",
+  "files": [
+   {
+    "file": "CTU-IoT-Malware-Capture-8-1__conn.log.labeled",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/IoT-23-Dataset/IndividualScenarios/CTU-IoT-Malware-Capture-8-1/bro/conn.log.labeled",
+    "sha256": "4877ca8f0f01902fbd18d28b7d06cb3d0be082355b7f2c8862c9deef1782eb8a"
+   }
+  ],
+  "host": "192.168.100.113",
+  "set": "practice"
+ },
+ {
+  "name": "CTU-Malware-Capture-Botnet-105-1",
+  "label": "malware",
+  "malware": "Not named",
+  "files": [
+   {
+    "file": "CTU-Malware-Capture-Botnet-105-1__conn.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-105-1/bro/conn.log",
+    "sha256": "201408489d6815615421422c1a1f8a672595ca62617442ca2022c81ba9b2364b"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-105-1__dns.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-105-1/bro/dns.log",
+    "sha256": "d7e9cb69c374b5fee47dc5b072012e4b644c51df785e44adf3f6b4d58ece1f9a"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-105-1__http.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-105-1/bro/http.log",
+    "sha256": "80852b5f443e0bd7dc88cdbe15b69d765291664143f2686f4de719cc401c4740"
+   }
+  ],
+  "set": "practice"
+ },
+ {
+  "name": "CTU-Malware-Capture-Botnet-112-1",
+  "label": "malware",
+  "malware": "Htbot",
+  "files": [
+   {
+    "file": "CTU-Malware-Capture-Botnet-112-1__conn.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-112-1/bro/conn.log",
+    "sha256": "b55c056e5d5eadd90a2a833bcef7ee13529272c80182d8db7af7271c1200f03b"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-112-1__dns.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-112-1/bro/dns.log",
+    "sha256": "a87b52aeb60f218c6f694fb7874559be0a8233a659fb916edd7f1f398b2548ea"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-112-1__http.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-112-1/bro/http.log",
+    "sha256": "6be09f8c9b14ee538944bf181b8e2953fcb80401ca4a2877c726420d28ce4a47"
+   }
+  ],
+  "set": "practice"
+ },
+ {
+  "name": "CTU-Malware-Capture-Botnet-119-1",
+  "label": "malware",
+  "malware": "Not named",
+  "files": [
+   {
+    "file": "CTU-Malware-Capture-Botnet-119-1__conn.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-119-1/bro/conn.log",
+    "sha256": "85f83d6b169eb687f0f31746aeeb1ff995cf746795e9ce9e3190abf201913bec"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-119-1__dns.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-119-1/bro/dns.log",
+    "sha256": "600a8c23522ee2734b1d2cd56b0252fb5a9ce88f352da2698a578c1c895228af"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-119-1__http.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-119-1/bro/http.log",
+    "sha256": "d6035726345d0191b9aa273a875cfb14642693a8049edd30f19d529a00b14e9f"
+   }
+  ],
+  "set": "practice"
+ },
+ {
+  "name": "CTU-Malware-Capture-Botnet-123-1",
+  "label": "malware",
+  "malware": "Not named",
+  "files": [
+   {
+    "file": "CTU-Malware-Capture-Botnet-123-1__conn.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-123-1/bro/conn.log",
+    "sha256": "0008d67dd060ad4aca2131c330783f32b4d8b92f692d0f240df605785d456e41"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-123-1__dns.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-123-1/bro/dns.log",
+    "sha256": "effcdeeedf5e35bfd9453a9d6646bb517c1926539fd74d60bfef90503ea6ba9b"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-123-1__http.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-123-1/bro/http.log",
+    "sha256": "c739c98a9e3bae5cf020743bb19d6d34251d0b5f1597976bab44d36b8d849381"
+   }
+  ],
+  "set": "practice"
+ },
+ {
+  "name": "CTU-Malware-Capture-Botnet-128-2",
+  "label": "malware",
+  "malware": "Not named",
+  "files": [
+   {
+    "file": "CTU-Malware-Capture-Botnet-128-2__conn.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-128-2/bro/conn.log",
+    "sha256": "f0a686763340c77c10054bc0fb208e24c6a4192c69bd8836967683d3f90dfe1d"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-128-2__dns.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-128-2/bro/dns.log",
+    "sha256": "4416e6408a337a813773c9cbd6d87b2e5c0113e370db69a4fb5de29410f18ca2"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-128-2__http.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-128-2/bro/http.log",
+    "sha256": "d25c0b285009790a52df99665aba0548947a140c55a01a50ebe603b6fd92f83f"
+   }
+  ],
+  "set": "practice"
+ },
+ {
+  "name": "CTU-Malware-Capture-Botnet-137-1",
+  "label": "malware",
+  "malware": "Not named",
+  "files": [
+   {
+    "file": "CTU-Malware-Capture-Botnet-137-1__conn.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-137-1/bro/conn.log",
+    "sha256": "a390d0997eb24bd26afa201840aa18ec6b63008ec941f72993a7a954019ad68c"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-137-1__dns.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-137-1/bro/dns.log",
+    "sha256": "1185d17368631bd35c3d806584274ffe6f47b72abe288618ed51963b6a39a7bb"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-137-1__http.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-137-1/bro/http.log",
+    "sha256": "b242d7f74365d8ba5e52db75c4cece694ec9242ac444e4ccbce6f1dbda1d17ef"
+   }
+  ],
+  "set": "practice"
+ },
+ {
+  "name": "CTU-Malware-Capture-Botnet-151-1",
+  "label": "malware",
+  "malware": "Gh0st RAT",
+  "files": [
+   {
+    "file": "CTU-Malware-Capture-Botnet-151-1__conn.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-151-1/bro/conn.log",
+    "sha256": "32288156d02fae0d907223db776e6670e2f060691187be03c7389bd7a4f298c1"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-151-1__dns.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-151-1/bro/dns.log",
+    "sha256": "b17ad899c682e491e5df072d804ad190d9568de7fe75dbcadf0d6986e1725049"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-151-1__http.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-151-1/bro/http.log",
+    "sha256": "1a0db4859c30a102cebab04a7e28480b664fc1d6a5e89fbade3768fc6119a56b"
+   }
+  ],
+  "set": "practice"
+ },
+ {
+  "name": "CTU-Malware-Capture-Botnet-17-1",
+  "label": "malware",
+  "malware": "Not named",
+  "files": [
+   {
+    "file": "CTU-Malware-Capture-Botnet-17-1__conn.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-17-1/bro/conn.log",
+    "sha256": "2152db5888b90477606e7a3c1f9b33a8d97360426ae53e7b1ba525af0a56cf3d"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-17-1__dns.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-17-1/bro/dns.log",
+    "sha256": "6a0b202adf57150c25abae097a64ae9c70493e801303c2ee80545d08f4a97843"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-17-1__http.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-17-1/bro/http.log",
+    "sha256": "7167c81764850e7343e8f5acc52ab101f6e344fa8ad6179cffc0ad78bdb3e245"
+   }
+  ],
+  "host": "10.0.2.118",
+  "set": "practice"
+ },
+ {
+  "name": "CTU-Malware-Capture-Botnet-172-1",
+  "label": "malware",
+  "malware": "InstallMonetizer bundle",
+  "files": [
+   {
+    "file": "CTU-Malware-Capture-Botnet-172-1__conn.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-172-1/bro/conn.log",
+    "sha256": "87ea180ebd43aa7ea3bc3b6c34584637828f880ec24e34c96bfa3edea0169e3e"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-172-1__dns.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-172-1/bro/dns.log",
+    "sha256": "49dfc1e1d3cdd772599a0a77dfe23aa8efc4abd664334201817266cf8c5e43d1"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-172-1__http.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-172-1/bro/http.log",
+    "sha256": "6b61b12de48533094d971f687e62ffe4e75db64fb5d91f54734df9f7139a66f3"
+   }
+  ],
+  "host": "10.0.2.108",
+  "set": "practice"
+ },
+ {
+  "name": "CTU-Malware-Capture-Botnet-180-1",
+  "label": "malware",
+  "malware": "Not named",
+  "files": [
+   {
+    "file": "CTU-Malware-Capture-Botnet-180-1__conn.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-180-1/bro/conn.log",
+    "sha256": "14b14794919c6f022d532201be63f34c575cc7fe2093290459b9fdb2f66ec11e"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-180-1__dns.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-180-1/bro/dns.log",
+    "sha256": "301b8992f395ba18bf8bd934ee20746c6a3c15d722e05415424d61dbe089922b"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-180-1__http.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-180-1/bro/http.log",
+    "sha256": "ed977b5bfe31e79ae4ca3f2bd3f6456932ea884136e669bd2a1cdfe2faac7a24"
+   }
+  ],
+  "host": "10.0.2.115",
+  "set": "practice"
+ },
+ {
+  "name": "CTU-Malware-Capture-Botnet-190-1",
+  "label": "malware",
+  "malware": "Cerber",
+  "files": [
+   {
+    "file": "CTU-Malware-Capture-Botnet-190-1__conn.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-190-1/bro/conn.log",
+    "sha256": "1a406885f1ba49daa130888d0329bf7074430ceb77682e7b3087521f05f02941"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-190-1__dns.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-190-1/bro/dns.log",
+    "sha256": "e47eed5a5f19bdc0050d3bbe6fec8b1edc815d29c962b033987482014aded4ad"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-190-1__http.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-190-1/bro/http.log",
+    "sha256": "a6d635869c7d5ab31b25fb9c975a56c6adb206837170b69576ccb3401dd2fc67"
+   }
+  ],
+  "host": "192.168.1.127",
+  "set": "practice"
+ },
+ {
+  "name": "CTU-Malware-Capture-Botnet-239-1",
+  "label": "malware",
+  "malware": "TrickBot",
+  "files": [
+   {
+    "file": "CTU-Malware-Capture-Botnet-239-1__conn.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-239-1/bro/conn.log",
+    "sha256": "a40c8b11de48fb22b25143b4844e38c591bbb282a0856f360019703abf685ddd"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-239-1__dns.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-239-1/bro/dns.log",
+    "sha256": "9331794ceeb7349aaf8548a4fe322c1290a11bc6c090d73548a4586cf601a3e3"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-239-1__http.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-239-1/bro/http.log",
+    "sha256": "896a1efa4d5db3cc450faed3215b89c4376cdbfb9428113693a9576bfc1fed30"
+   }
+  ],
+  "host": "192.168.1.117",
+  "set": "practice"
+ },
+ {
+  "name": "CTU-Malware-Capture-Botnet-247-1",
+  "label": "malware",
+  "malware": "TrickBot",
+  "files": [
+   {
+    "file": "CTU-Malware-Capture-Botnet-247-1__conn.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-247-1/bro/conn.log",
+    "sha256": "af0d45dfb90b6cb8f563e3f6b14b3315591975b011552b899704cf808001735f"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-247-1__dns.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-247-1/bro/dns.log",
+    "sha256": "7f5223baa86754555f858818a9f1e61413d20275a78d111af64d92461e73811f"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-247-1__http.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-247-1/bro/http.log",
+    "sha256": "4275e3c2a19b366f0565846d693436ad385f3d9e24e28dbb5b9b01f521d8dff5"
+   }
+  ],
+  "host": "192.168.1.124",
+  "set": "practice"
+ },
+ {
+  "name": "CTU-Malware-Capture-Botnet-256-1",
+  "label": "malware",
+  "malware": "WannaCry",
+  "files": [
+   {
+    "file": "CTU-Malware-Capture-Botnet-256-1__conn.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-256-1/bro/conn.log",
+    "sha256": "7e972f04ab35a7547060f225877538cfe2a00a4794d04380785734c02bcbe684"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-256-1__dns.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-256-1/bro/dns.log",
+    "sha256": "de439eea037cc736d0c63db9aed0701b4947f394685a267bfa82c94f740142d2"
+   }
+  ],
+  "host": "192.168.1.114",
+  "set": "practice"
+ },
+ {
+  "name": "CTU-Malware-Capture-Botnet-261-4",
+  "label": "malware",
+  "malware": "TrickBot",
+  "files": [
+   {
+    "file": "CTU-Malware-Capture-Botnet-261-4__conn.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-261-4/bro/conn.log",
+    "sha256": "58913e998e61aac3889de7ad67e5c2014e27b33c03616dce83009b6931ce6dda"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-261-4__dns.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-261-4/bro/dns.log",
+    "sha256": "a224e7630d9a9df0eda48c7ff6255c5d21df5b89aa3215441895076e4388f3ca"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-261-4__http.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-261-4/bro/http.log",
+    "sha256": "cd5de3e69eff7185415ad821c88b275a941c4bb6a6e05d23eeaa235f0d736ee1"
+   }
+  ],
+  "set": "practice"
+ },
+ {
+  "name": "CTU-Malware-Capture-Botnet-268-1",
+  "label": "malware",
+  "malware": "Emotet",
+  "files": [
+   {
+    "file": "CTU-Malware-Capture-Botnet-268-1__conn.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-268-1/bro/conn.log",
+    "sha256": "6e1288bd34307993eea0ce4a4a230bd1154ecc5e59cac05284298646a1a298b8"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-268-1__dns.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-268-1/bro/dns.log",
+    "sha256": "f3c66bc62219b9dc532a46ca7c5bf0c191a4b6792a2d2364194071a22743ceae"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-268-1__http.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-268-1/bro/http.log",
+    "sha256": "290f309dc2c5faafaefe8ad417be72d5ed1c6b7b219cab28c8d845cfcd43e7a5"
+   }
+  ],
+  "host": "192.168.1.117",
+  "set": "practice"
+ },
+ {
+  "name": "CTU-Malware-Capture-Botnet-275-1",
+  "label": "malware",
+  "malware": "Artemis",
+  "files": [
+   {
+    "file": "CTU-Malware-Capture-Botnet-275-1__conn.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-275-1/bro/conn.log",
+    "sha256": "69b4382cf996302a2bc7c3b22a2e8c0f1cc4a662cfc83fd88c18817ba04a202f"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-275-1__dns.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-275-1/bro/dns.log",
+    "sha256": "21299ef79efa9a4e6893a97dca214365a521390b82d166bd8979b3d56b16d532"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-275-1__http.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-275-1/bro/http.log",
+    "sha256": "2b4efde18e0805c41cd62648a07905a80d68f1365993339a3468249ceb0be53a"
+   }
+  ],
+  "host": "192.168.1.124",
+  "set": "practice"
+ },
+ {
+  "name": "CTU-Malware-Capture-Botnet-282-1",
+  "label": "malware",
+  "malware": "Strictor",
+  "files": [
+   {
+    "file": "CTU-Malware-Capture-Botnet-282-1__conn.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-282-1/bro/conn.log",
+    "sha256": "a0b68317a467a10900787e32af8c43a6f6472e888aa1a42845808fbf2db744b9"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-282-1__dns.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-282-1/bro/dns.log",
+    "sha256": "8faecab863ab492df496c4aa9b9fbeaed39ea7c1f0b3a7a7c6db9b2e04c611fa"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-282-1__http.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-282-1/bro/http.log",
+    "sha256": "7ef478a71ff2a44c24b2e8120c2c8e8328b07282d050b43dbd95197a3d5c8302"
+   }
+  ],
+  "host": "192.168.1.113",
+  "set": "practice"
+ },
+ {
+  "name": "CTU-Malware-Capture-Botnet-290-1",
+  "label": "malware",
+  "malware": "WannaCry",
+  "files": [
+   {
+    "file": "CTU-Malware-Capture-Botnet-290-1__conn.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-290-1/bro/conn.log",
+    "sha256": "325f41553f04ed2ef7516704d0b41ea435fd641c13de0356d68074fc87e9a45c"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-290-1__dns.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-290-1/bro/dns.log",
+    "sha256": "3879d97b6b7a177f80684d1b6f782418ca159d463543253473a477316033b1e9"
+   }
+  ],
+  "host": "192.168.1.112",
+  "set": "practice"
+ },
+ {
+  "name": "CTU-Malware-Capture-Botnet-298-1",
+  "label": "malware",
+  "malware": "NotPetya",
+  "files": [
+   {
+    "file": "CTU-Malware-Capture-Botnet-298-1__conn.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-298-1/bro/conn.log",
+    "sha256": "d906c7925001957b1d0db65abaac7a2f71834fc57d48b08b7bef2468886c0d7e"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-298-1__dns.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-298-1/bro/dns.log",
+    "sha256": "212442b6ca139b1869159c043e1eda1bf6c5c1e5c9310b7ce988db7b1b36014d"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-298-1__http.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-298-1/bro/http.log",
+    "sha256": "da2b8d28ac9f5faf25afc7e6899a4ed5a644d6c5c918df29350a8291ed407f55"
+   }
+  ],
+  "host": "192.168.1.112",
+  "set": "practice"
+ },
+ {
+  "name": "CTU-Malware-Capture-Botnet-315-1",
+  "label": "malware",
+  "malware": "Graftor",
+  "files": [
+   {
+    "file": "CTU-Malware-Capture-Botnet-315-1__conn.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-315-1/bro/conn.log",
+    "sha256": "f87acbf9bed6a3663a7168347ddddc5ebdcbb7dbe7ec8872011790100f973fec"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-315-1__dns.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-315-1/bro/dns.log",
+    "sha256": "5fe3283af1480dfbe539e6f52d1e3a8379eb1f409c8fdd325489d3427d96011e"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-315-1__http.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-315-1/bro/http.log",
+    "sha256": "d0e26640531a55a36b3294f47ea44bd0b50f10a62effa7927200b19eaa0d3e3e"
+   }
+  ],
+  "host": "192.168.1.124",
+  "set": "practice"
+ },
+ {
+  "name": "CTU-Malware-Capture-Botnet-329-1",
+  "label": "malware",
+  "malware": "Coinminer",
+  "files": [
+   {
+    "file": "CTU-Malware-Capture-Botnet-329-1__conn.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-329-1/bro/conn.log",
+    "sha256": "5ffbb9acdf5a11345315bbe3181bd03d81bfaf6a561e9d22f5e76dfd4ea01f3b"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-329-1__dns.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-329-1/bro/dns.log",
+    "sha256": "7cc961270b253061d684f6ac95ccbc0a996bb6cb96c985d2c12e5b1e6e428755"
+   }
+  ],
+  "host": "192.168.1.115",
+  "set": "practice"
+ },
+ {
+  "name": "CTU-Malware-Capture-Botnet-402-1",
+  "label": "malware",
+  "malware": "FormBook",
+  "files": [
+   {
+    "file": "CTU-Malware-Capture-Botnet-402-1__conn.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-402-1/bro/conn.log",
+    "sha256": "7a64943d41accddc5b4ed8356ca13ee69ad8d34402c31d1aa710b2b9cd442019"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-402-1__dns.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-402-1/bro/dns.log",
+    "sha256": "611e88ce334aa694cc7997732f352da79ea9828d64914986ebf3feb376150711"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-402-1__http.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-402-1/bro/http.log",
+    "sha256": "1ad528591cbfc5c7c5b5eabc07b6101f951065e3bd08461dd653cbb07c1e4000"
+   }
+  ],
+  "host": "192.168.1.114",
+  "set": "practice"
+ },
+ {
+  "name": "CTU-Malware-Capture-Botnet-69",
+  "label": "malware",
+  "malware": "Caphaw or Kazy",
+  "files": [
+   {
+    "file": "CTU-Malware-Capture-Botnet-69__conn.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-69/bro/conn.log",
+    "sha256": "d44e4e08826c60ffdbbe907d8eda6d939cfab1714581d6028b2e1142a34219d1"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-69__dns.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-69/bro/dns.log",
+    "sha256": "01ab20220706a1996e82203785e05d4c59dcc94272df174b74bb7179db499a8a"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-69__http.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-69/bro/http.log",
+    "sha256": "c9e0af76d7176e845eea357b781239ce1bc01e795eef0df9ce188e2093930818"
+   }
+  ],
+  "set": "practice"
+ },
+ {
+  "name": "CTU-Malware-Capture-Botnet-90",
+  "label": "malware",
+  "malware": "Conficker",
+  "files": [
+   {
+    "file": "CTU-Malware-Capture-Botnet-90__conn.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-90/bro/conn.log",
+    "sha256": "874fc465001d457d61fbfcc2617d9e0ca8824c137b315d4ec4d466366c670367"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-90__dns.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-90/bro/dns.log",
+    "sha256": "e3a2e634172b5fc206ff56b6526396a66ccb691f3fe68f61fc77f84902bac256"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-90__http.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-90/bro/http.log",
+    "sha256": "59b3fb9b11c48daa516baf6a48118e10347ee6d468d48b7b828ee82895bc2b53"
+   }
+  ],
+  "set": "practice"
+ },
+ {
+  "name": "CTU-Normal-20",
+  "label": "normal",
+  "malware": "",
+  "files": [
+   {
+    "file": "CTU-Normal-20__conn.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Normal-20/bro/conn.log",
+    "sha256": "01fa27ee15b606dce7f46dae37c32a578b09f1fefcc9762de00a0cf9e09259dc"
+   },
+   {
+    "file": "CTU-Normal-20__dns.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Normal-20/bro/dns.log",
+    "sha256": "8844fd6bf6825125be7d8ae134629e17fc7a7abc2583c9bffbcfcbe1eea54c07"
+   },
+   {
+    "file": "CTU-Normal-20__http.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Normal-20/bro/http.log",
+    "sha256": "6197f8275e70daa06fb5af314a9b8eb9eb3ab966f2b23ab05eaa309c8aa9f3ae"
+   }
+  ],
+  "set": "practice"
+ },
+ {
+  "name": "CTU-Normal-21",
+  "label": "normal",
+  "malware": "",
+  "files": [
+   {
+    "file": "CTU-Normal-21__conn.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Normal-21/bro/conn.log",
+    "sha256": "daab4a069c35e9c66241f8bc54b8aab11ab46fc4071257ba67433751ef0bc07a"
+   },
+   {
+    "file": "CTU-Normal-21__dns.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Normal-21/bro/dns.log",
+    "sha256": "44e5c6d0ec0cafdff32b5df0ff3c72385e6ef8bcd0f6b2218d8f1890b2d66f71"
+   },
+   {
+    "file": "CTU-Normal-21__http.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Normal-21/bro/http.log",
+    "sha256": "650857a24376e7dce4cf4e2bdc7a6e2c26f1da35fcf706374d664202707c35f1"
+   }
+  ],
+  "set": "practice"
+ },
+ {
+  "name": "CTU-Normal-23",
+  "label": "normal",
+  "malware": "",
+  "files": [
+   {
+    "file": "CTU-Normal-23__conn.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Normal-23/bro/conn.log",
+    "sha256": "9191c33aa61718b86d672ae7a9ba815b2b4db50735d112c7a6e6c2b5bae77062"
+   },
+   {
+    "file": "CTU-Normal-23__dns.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Normal-23/bro/dns.log",
+    "sha256": "afe204ca7cf2079f27ea3bc8f73a91d19c979dc3b2a50e11abb6695c2c8b31f7"
+   },
+   {
+    "file": "CTU-Normal-23__http.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Normal-23/bro/http.log",
+    "sha256": "37700803aba8323724bf675e2fd75c5fb3d981a0a4b7699d1c49bf9c4ba9d706"
+   }
+  ],
+  "set": "practice"
+ },
+ {
+  "name": "CTU-Normal-24",
+  "label": "normal",
+  "malware": "",
+  "files": [
+   {
+    "file": "CTU-Normal-24__conn.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Normal-24/bro/conn.log",
+    "sha256": "d550dc1419fe8906eeadbc0f868a0dbc4138c2217d91c8fca599d846b1aba51c"
+   },
+   {
+    "file": "CTU-Normal-24__dns.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Normal-24/bro/dns.log",
+    "sha256": "31065f69340e03838b30a9d550faa5587a06e50199a2a6e0bb4edf587c3f2b76"
+   },
+   {
+    "file": "CTU-Normal-24__http.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Normal-24/bro/http.log",
+    "sha256": "8bb11f2e21ea3ad78ac760ef5c91f4dff66e30132bb14d5e9bf05661b19a7124"
+   }
+  ],
+  "set": "practice"
+ },
+ {
+  "name": "CTU-Normal-25",
+  "label": "normal",
+  "malware": "",
+  "files": [
+   {
+    "file": "CTU-Normal-25__conn.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Normal-25/bro/conn.log",
+    "sha256": "70c06d1b8fd787036b18062a8cff2a16c9762c0f9c3562e687f628398e66645d"
+   },
+   {
+    "file": "CTU-Normal-25__dns.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Normal-25/bro/dns.log",
+    "sha256": "93f6ddb9b239d7282deca9efd31640e74586954473b94807e8c28b20194dfd88"
+   },
+   {
+    "file": "CTU-Normal-25__http.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Normal-25/bro/http.log",
+    "sha256": "41526f2d99b290c7cf1ae39edcddee68ef3e0316391d96e25a95ae0676f82f3d"
+   }
+  ],
+  "set": "practice"
+ },
+ {
+  "name": "CTU-Normal-26",
+  "label": "normal",
+  "malware": "",
+  "files": [
+   {
+    "file": "CTU-Normal-26__conn.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Normal-26/bro/conn.log",
+    "sha256": "e39cc368e42e2b69e119737f727b073ee1abe6289c0488beb2d0db55d7d40008"
+   },
+   {
+    "file": "CTU-Normal-26__dns.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Normal-26/bro/dns.log",
+    "sha256": "77d105937076cc8e99be87d2e580aa8c6255b2e538cadeb209443f0dc9b03b4c"
+   },
+   {
+    "file": "CTU-Normal-26__http.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Normal-26/bro/http.log",
+    "sha256": "39d37c7ddc6d1c82453e8d33fd17c89eea8758f17dec00f8cd4078fc2ecccff6"
+   }
+  ],
+  "set": "practice"
+ },
+ {
+  "name": "CTU-Normal-27",
+  "label": "normal",
+  "malware": "",
+  "files": [
+   {
+    "file": "CTU-Normal-27__conn.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Normal-27/bro/conn.log",
+    "sha256": "919787b2f1f243acb766830b6ea184764ef37aecc9a0e12f1faedc2c3d26b16a"
+   },
+   {
+    "file": "CTU-Normal-27__dns.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Normal-27/bro/dns.log",
+    "sha256": "f0fe1557b09cd5e857e35fd5df7e156f48198ed04703ef72fa6ae25605cc5fd0"
+   },
+   {
+    "file": "CTU-Normal-27__http.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Normal-27/bro/http.log",
+    "sha256": "77b989cd1a91c707b3a64c3824a53adb46f3959da8d175c242419a3c67668602"
+   }
+  ],
+  "set": "practice"
+ },
+ {
+  "name": "CTU-Normal-28",
+  "label": "normal",
+  "malware": "",
+  "files": [
+   {
+    "file": "CTU-Normal-28__conn.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Normal-28/bro/conn.log",
+    "sha256": "a7ddc9b2062506e9300bf26fafecd8f2cc6bcbca88ab0e2c75a52e1fd59e5f13"
+   },
+   {
+    "file": "CTU-Normal-28__dns.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Normal-28/bro/dns.log",
+    "sha256": "dd9604218bca5a8d556f3e23295825852839681998abd6e44a93c11fb18c5d15"
+   },
+   {
+    "file": "CTU-Normal-28__http.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Normal-28/bro/http.log",
+    "sha256": "baeff3ca00cbb7e4f66fceb01f4c06d0424b22d60bdca513a0e399827416b880"
+   }
+  ],
+  "set": "practice"
+ },
+ {
+  "name": "CTU-Normal-29",
+  "label": "normal",
+  "malware": "",
+  "files": [
+   {
+    "file": "CTU-Normal-29__conn.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Normal-29/bro/conn.log",
+    "sha256": "26009e142d2f766076e7e2bf85792de86df780e24cfb8e32df75568d861920aa"
+   },
+   {
+    "file": "CTU-Normal-29__dns.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Normal-29/bro/dns.log",
+    "sha256": "3e253e6f309e2f7a6f055e089ba3b2c6a154d25e0bd4beeed0ef842ec263bb37"
+   },
+   {
+    "file": "CTU-Normal-29__http.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Normal-29/bro/http.log",
+    "sha256": "02c86167ea00748b6b9f7823a6b75e3ec8a8e1a8ca51130158f413377cd94b0f"
+   }
+  ],
+  "set": "practice"
+ },
+ {
+  "name": "CTU-Normal-30",
+  "label": "normal",
+  "malware": "",
+  "files": [
+   {
+    "file": "CTU-Normal-30__conn.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Normal-30/bro/conn.log",
+    "sha256": "95180a64f689c06a220eae1060a2a3352593cf6e4faf9f523a6bded75afce862"
+   },
+   {
+    "file": "CTU-Normal-30__dns.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Normal-30/bro/dns.log",
+    "sha256": "a6899dd967a2b39637c18825a7c30d2e6420c238e56d0080f7c725cd7e0420fc"
+   },
+   {
+    "file": "CTU-Normal-30__http.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Normal-30/bro/http.log",
+    "sha256": "cbf6bdda6afc77e20ca6329920849d4f7cd55f820a54b1d0af3c34f12e2f830f"
+   }
+  ],
+  "set": "practice"
+ },
+ {
+  "name": "CTU-Normal-31",
+  "label": "normal",
+  "malware": "",
+  "files": [
+   {
+    "file": "CTU-Normal-31__conn.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Normal-31/bro/conn.log",
+    "sha256": "72e3893e2e1ff5f6b9114187262e71300c2e14c57f0712ac80bf96479b9cb86d"
+   },
+   {
+    "file": "CTU-Normal-31__dns.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Normal-31/bro/dns.log",
+    "sha256": "ada7e0619a19f3d9bb9a9ef8768ddcd8e517cdad3d3b8a09ae4c3f46e1a70864"
+   },
+   {
+    "file": "CTU-Normal-31__http.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Normal-31/bro/http.log",
+    "sha256": "ade028b1603cf3a90da6f6b516a3d03e488c2616db4474df1e3c94668f3da8f0"
+   }
+  ],
+  "set": "practice"
+ },
+ {
+  "name": "CTU-Malware-Capture-Botnet-101",
+  "set": "final",
+  "label": "malware",
+  "malware": "Not named",
+  "files": [
+   {
+    "file": "CTU-Malware-Capture-Botnet-101__conn.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-101/bro/conn.log",
+    "sha256": "afdfe93617a906c1ebde60290797b04246bd399eb4938bc8dd41132c1d6db3a8"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-101__dns.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-101/bro/dns.log",
+    "sha256": "9f1cc348fe77ef1c7aa6d5a1ec4da3b31ea14d19ed1c18c23646b49663eef604"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-101__http.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-101/bro/http.log",
+    "sha256": "b4889d5650b1ba522a3d34cc117ee8c555021f53c627f3cb018f8fff3a045d4a"
+   }
+  ]
+ },
+ {
+  "name": "CTU-Malware-Capture-Botnet-109-1",
+  "set": "final",
+  "label": "malware",
+  "malware": "Cridex",
+  "files": [
+   {
+    "file": "CTU-Malware-Capture-Botnet-109-1__conn.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-109-1/bro/conn.log",
+    "sha256": "36ddc2984f0ee7ebe2e9bd03c9e496098545e2fee1e46ff276e41ee11b898699"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-109-1__dns.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-109-1/bro/dns.log",
+    "sha256": "0fc0b2aea075c812130243e28dcd4eb8b759a124a8b086ea03c5c43d979cdce6"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-109-1__http.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-109-1/bro/http.log",
+    "sha256": "1b5fc8970de9f034c8a537d0b14f8914501bd762435fcfa9a92cbc26bdbe3e13"
+   }
+  ]
+ },
+ {
+  "name": "CTU-Malware-Capture-Botnet-113-1",
+  "set": "final",
+  "label": "malware",
+  "malware": "Dridex",
+  "files": [
+   {
+    "file": "CTU-Malware-Capture-Botnet-113-1__conn.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-113-1/bro/conn.log",
+    "sha256": "a4c2328b094944013d1f2622a57d6fcdfd923b2f53e276c313c18d6ca573a350"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-113-1__dns.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-113-1/bro/dns.log",
+    "sha256": "9ad0b9157950cfa4516e3ae7b7e3464815aed3d00ec0a6283967ffa729af3ebd"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-113-1__http.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-113-1/bro/http.log",
+    "sha256": "1533df42cf3d2b1ac0f34b8c890677edf0f6c874c67edda147aa3f484cbcb31b"
+   }
+  ]
+ },
+ {
+  "name": "CTU-Malware-Capture-Botnet-120-2",
+  "set": "final",
+  "label": "malware",
+  "malware": "Not named",
+  "files": [
+   {
+    "file": "CTU-Malware-Capture-Botnet-120-2__conn.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-120-2/bro/conn.log",
+    "sha256": "91acc428cb1468f133fdf6fe406dfb5f0c487c4fbb11a3241261c49e8f5c9928"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-120-2__dns.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-120-2/bro/dns.log",
+    "sha256": "3b6e02ef04f407411f6b042cb3ea80a3c9b19ca384eee4ed00c8550b7e3d658c"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-120-2__http.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-120-2/bro/http.log",
+    "sha256": "20b5a49969bf64060d9fbfb773d3638260550b786ab250abc04d0c1e29c35a60"
+   }
+  ]
+ },
+ {
+  "name": "CTU-Malware-Capture-Botnet-126-1",
+  "set": "final",
+  "label": "malware",
+  "malware": "Not named",
+  "files": [
+   {
+    "file": "CTU-Malware-Capture-Botnet-126-1__conn.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-126-1/bro/conn.log",
+    "sha256": "33fd49e4d43870cb3211395f5f39d84477bb77324eac0ebe6be53c91705c29fc"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-126-1__dns.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-126-1/bro/dns.log",
+    "sha256": "a7df64c9660ae4faa89bde82937da98875afaf48fccddd1102f8cb1444fceb74"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-126-1__http.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-126-1/bro/http.log",
+    "sha256": "a4a989272f4b1fda28481c63682340123c39fa8a7036e45e95c594db82a9b353"
+   }
+  ]
+ },
+ {
+  "name": "CTU-Malware-Capture-Botnet-132-1",
+  "set": "final",
+  "label": "malware",
+  "malware": "Not named",
+  "files": [
+   {
+    "file": "CTU-Malware-Capture-Botnet-132-1__conn.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-132-1/bro/conn.log",
+    "sha256": "b6a156c4ca04a3b73d46a7d63e07c85578947c6feb388462b4dde99a1d89ec3b"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-132-1__dns.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-132-1/bro/dns.log",
+    "sha256": "d04ac3a7c89c4d5cc3e7d234c8b5e856577e6b928bd9701b960e8d2a707259cd"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-132-1__http.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-132-1/bro/http.log",
+    "sha256": "8274037c76c8e43e9a332b13d4fb0d6269cd6e98d103ddcff4ca5c3df80c9daf"
+   }
+  ]
+ },
+ {
+  "name": "CTU-Malware-Capture-Botnet-141-1",
+  "set": "final",
+  "label": "malware",
+  "malware": "Bunitu",
+  "files": [
+   {
+    "file": "CTU-Malware-Capture-Botnet-141-1__conn.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-141-1/bro/conn.log",
+    "sha256": "3d571b0f7798ff7cbcbebb1cb24b83f8df835e6bb2d530389b6deb1fbd512df5"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-141-1__dns.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-141-1/bro/dns.log",
+    "sha256": "44942b477b8598063d238be0a50ce4e2d3b9a3852dad523ca4af5fb503f74613"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-141-1__http.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-141-1/bro/http.log",
+    "sha256": "0fecbed3a3583d7087bfd941c15ebd5cca7f986cd1b492bc80d1e059a383684f"
+   }
+  ]
+ },
+ {
+  "name": "CTU-Malware-Capture-Botnet-163-1",
+  "set": "final",
+  "label": "malware",
+  "malware": "Kazy",
+  "files": [
+   {
+    "file": "CTU-Malware-Capture-Botnet-163-1__conn.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-163-1/bro/conn.log",
+    "sha256": "235b6816d45d62d3b410f3bb60d552064807c6c58c2f33840f2f0ce040f883ec"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-163-1__dns.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-163-1/bro/dns.log",
+    "sha256": "efcac00a58515b9cbe52c072db6ed88c99ff4f8bf85643b0496ce0aaa1255133"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-163-1__http.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-163-1/bro/http.log",
+    "sha256": "1b8f5bb63da59ea60b6f82c8a7e1dea6e646f1f47638bbea153503e7bf4d8dc9"
+   }
+  ],
+  "host": "10.0.2.106"
+ },
+ {
+  "name": "CTU-Malware-Capture-Botnet-176-1",
+  "set": "final",
+  "label": "malware",
+  "malware": "Necurs",
+  "files": [
+   {
+    "file": "CTU-Malware-Capture-Botnet-176-1__conn.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-176-1/bro/conn.log",
+    "sha256": "4621c44d9e4afa085b0f9347a4605260a6fef9043dccd4e3d16e6314ca9dbc9f"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-176-1__dns.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-176-1/bro/dns.log",
+    "sha256": "8b0a9620c1505e4e9fcdfcc72ef343c69b2dc0efc9e7889002cc3c910d871638"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-176-1__http.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-176-1/bro/http.log",
+    "sha256": "d3e7f887a1b4274ba98ff7ff8c78f9cc85a0f372c8def51c8450bd19c7817f49"
+   }
+  ],
+  "host": "10.0.2.110"
+ },
+ {
+  "name": "CTU-Malware-Capture-Botnet-184-1",
+  "set": "final",
+  "label": "malware",
+  "malware": "Cerber",
+  "files": [
+   {
+    "file": "CTU-Malware-Capture-Botnet-184-1__conn.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-184-1/bro/conn.log",
+    "sha256": "dac371da0fbf795daa96e72fd200e4847ebc92addcc4b2934b836db8a885f846"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-184-1__dns.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-184-1/bro/dns.log",
+    "sha256": "a916267a7cde8dd5de8bedc81fe4a81fc79a6fad3579657cd0574a269ad36364"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-184-1__http.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-184-1/bro/http.log",
+    "sha256": "2d7e12d65620ba6214c357168daf2ed6ad0e24f8602aaa6b1dc0eed55b4298f2"
+   }
+  ],
+  "host": "192.168.1.102"
+ },
+ {
+  "name": "CTU-Malware-Capture-Botnet-235-1",
+  "set": "final",
+  "label": "malware",
+  "malware": "Banker",
+  "files": [
+   {
+    "file": "CTU-Malware-Capture-Botnet-235-1__conn.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-235-1/bro/conn.log",
+    "sha256": "87e9a7e11717e56e8d929850a5d645c4beea5399b238c849e18287b63e7400b2"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-235-1__dns.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-235-1/bro/dns.log",
+    "sha256": "84a4669fa3281fab53b249a1cf0870a2c613c1a86df26fcf13a9366bd8dc55d8"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-235-1__http.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-235-1/bro/http.log",
+    "sha256": "44d417d91295ca5127f85642e35c0e228dd940eb979395c3e5d4eb714e987b14"
+   }
+  ],
+  "host": "192.168.1.126"
+ },
+ {
+  "name": "CTU-Malware-Capture-Botnet-243-1",
+  "set": "final",
+  "label": "malware",
+  "malware": "TrickBot",
+  "files": [
+   {
+    "file": "CTU-Malware-Capture-Botnet-243-1__conn.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-243-1/bro/conn.log",
+    "sha256": "0bd27f615a4dcd17f43bfef415886d9f529f4d38e697fdce7379a428843af801"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-243-1__dns.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-243-1/bro/dns.log",
+    "sha256": "f7d27df2a51e149c54c43ab583db255e14e65915c4db394d3350368fe6ad1264"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-243-1__http.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-243-1/bro/http.log",
+    "sha256": "82a13b7da3c6714715115b95be84f3cc6b8263ef5b9cbdca9844cff94caed6b6"
+   }
+  ],
+  "host": "192.168.1.115"
+ },
+ {
+  "name": "CTU-Malware-Capture-Botnet-252-1",
+  "set": "final",
+  "label": "malware",
+  "malware": "WannaCry",
+  "files": [
+   {
+    "file": "CTU-Malware-Capture-Botnet-252-1__conn.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-252-1/bro/conn.log",
+    "sha256": "bf76a7ef4d02bd140bd210199fbfba4199000db7849eca36e44123fc9960e950"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-252-1__dns.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-252-1/bro/dns.log",
+    "sha256": "6d55a96c21f4f61d1dce7e66311b6fe0934b044ccef9e6a58ccde42689521098"
+   }
+  ],
+  "host": "192.168.1.120"
+ },
+ {
+  "name": "CTU-Malware-Capture-Botnet-260-1",
+  "set": "final",
+  "label": "malware",
+  "malware": "Dridex",
+  "files": [
+   {
+    "file": "CTU-Malware-Capture-Botnet-260-1__conn.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-260-1/bro/conn.log",
+    "sha256": "fcb675fc2c1b866260883dc818320d91e35ef55fbcdf141dc3a0f3e62cba2250"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-260-1__dns.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-260-1/bro/dns.log",
+    "sha256": "06e07983a28d85a5d4da0d80b9364a9c05e84e93be4b9012fdf818ccefe36cec"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-260-1__http.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-260-1/bro/http.log",
+    "sha256": "30b0278ec0d46c65b2a637b7704638cd13ee42b8cdfb27395b9cd8a720d61829"
+   }
+  ],
+  "host": "192.168.1.121"
+ },
+ {
+  "name": "CTU-Malware-Capture-Botnet-264-2",
+  "set": "final",
+  "label": "malware",
+  "malware": "Emotet",
+  "files": [
+   {
+    "file": "CTU-Malware-Capture-Botnet-264-2__conn.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-264-2/bro/conn.log",
+    "sha256": "9b1750d9a652f3b3aa4f6303156b7f7391a25e14787caeb0cf66d83ab2fea5b9"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-264-2__dns.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-264-2/bro/dns.log",
+    "sha256": "e35becc437a1c300cf65f0f7899ab34bfc0d2898d7aececad2308d65d6b6cfd1"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-264-2__http.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-264-2/bro/http.log",
+    "sha256": "8d03106dde6111d09eaf18d27e9147f6b4777bf1d517c36e1283809a4eeda166"
+   }
+  ],
+  "host": "192.168.1.125"
+ },
+ {
+  "name": "CTU-Malware-Capture-Botnet-272-1",
+  "set": "final",
+  "label": "malware",
+  "malware": "Emotet",
+  "files": [
+   {
+    "file": "CTU-Malware-Capture-Botnet-272-1__conn.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-272-1/bro/conn.log",
+    "sha256": "546fb805ed9727bdf5eef0af6b2f6cfb29b15577e32c3e6adcba1299b585409d"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-272-1__dns.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-272-1/bro/dns.log",
+    "sha256": "0478dd8ed91d3f482a0dcfc824a3e4981c6404319cb72bc708c2b6dfdcf54e9c"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-272-1__http.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-272-1/bro/http.log",
+    "sha256": "50ab375ed44dac41b58cf913a2672ad5304e2e8f13db0fc7fe30e652a716a732"
+   }
+  ],
+  "host": "192.168.1.121"
+ },
+ {
+  "name": "CTU-Malware-Capture-Botnet-278-1",
+  "set": "final",
+  "label": "malware",
+  "malware": "Not named",
+  "files": [
+   {
+    "file": "CTU-Malware-Capture-Botnet-278-1__conn.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-278-1/bro/conn.log",
+    "sha256": "69e239ce89ca472fa31c0e2ea70bfdb0a888fb3f2dffa967e17f4c952c6d3f8d"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-278-1__dns.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-278-1/bro/dns.log",
+    "sha256": "9ad4523c6cc200154065364f49fce0c25f38724b732122d1aa691bc70acbc684"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-278-1__http.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-278-1/bro/http.log",
+    "sha256": "b80dc543a9a2c6c027240181f9040021bdbb0d15a57cac842a3606b166ec92b1"
+   }
+  ],
+  "host": "192.168.1.129"
+ },
+ {
+  "name": "CTU-Malware-Capture-Botnet-286-1",
+  "set": "final",
+  "label": "malware",
+  "malware": "WannaCry",
+  "files": [
+   {
+    "file": "CTU-Malware-Capture-Botnet-286-1__conn.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-286-1/bro/conn.log",
+    "sha256": "39a50b4da48a3cac29db78b66ee173db28e327ae6d0e389a49e40068adb1bc43"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-286-1__dns.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-286-1/bro/dns.log",
+    "sha256": "1bad75af392efbfed7880530829bd6096e1f02a26f0777a008e2c0cdb8ff507c"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-286-1__http.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-286-1/bro/http.log",
+    "sha256": "125def6cedc68e6fb9f2e89f14fdd087758aec9eb7747e5dc9087a25322c08d2"
+   }
+  ],
+  "host": "192.168.1.112"
+ },
+ {
+  "name": "CTU-Malware-Capture-Botnet-294-1",
+  "set": "final",
+  "label": "malware",
+  "malware": "WannaCry",
+  "files": [
+   {
+    "file": "CTU-Malware-Capture-Botnet-294-1__conn.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-294-1/bro/conn.log",
+    "sha256": "5ade9fad0753240970d90c2a1d464035980da5357bf9eb8d454951edff118af3"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-294-1__dns.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-294-1/bro/dns.log",
+    "sha256": "1dbf406934408ae1cf513326f76820f6e77c2958ad23aa981cd79b136246683a"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-294-1__http.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-294-1/bro/http.log",
+    "sha256": "d3c3a2f9fbb6adace9f28d9c122b0cae0074dcff57c953e7628a86a6ba7d4e9e"
+   }
+  ],
+  "host": "192.168.1.135"
+ },
+ {
+  "name": "CTU-Malware-Capture-Botnet-302-1",
+  "set": "final",
+  "label": "malware",
+  "malware": "Trickster",
+  "files": [
+   {
+    "file": "CTU-Malware-Capture-Botnet-302-1__conn.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-302-1/bro/conn.log",
+    "sha256": "4fbc42772c80a6e95d79745cdee9927699f88dcaa0ac09a17c3b8bf1f1f38ebf"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-302-1__dns.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-302-1/bro/dns.log",
+    "sha256": "31b0c6488137a10040161c8cae356c819d2adedcdd05aaad3b58e9a0b3682202"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-302-1__http.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-302-1/bro/http.log",
+    "sha256": "4c05ce5a228ab5428bcfc55e40afa2ed44354e5e94dd462e655192e9e88b3b74"
+   }
+  ],
+  "host": "192.168.1.116"
+ },
+ {
+  "name": "CTU-Malware-Capture-Botnet-332-1",
+  "set": "final",
+  "label": "malware",
+  "malware": "DownloadGuide",
+  "files": [
+   {
+    "file": "CTU-Malware-Capture-Botnet-332-1__conn.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-332-1/bro/conn.log",
+    "sha256": "6e0a0f53025791e63549fb59fca50562d240e1475ac08c32f159bb629ffc2e4d"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-332-1__dns.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-332-1/bro/dns.log",
+    "sha256": "c74035906ecdc4dcb9ca4af336bd2e5b44566fda685f68634e928cc8f6d5dce0"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-332-1__http.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-332-1/bro/http.log",
+    "sha256": "525f92b18a548a64860c4bece06a6acfaed399a5d5847205432a321a135ec804"
+   }
+  ],
+  "host": "192.168.1.118"
+ },
+ {
+  "name": "CTU-Malware-Capture-Botnet-372-1",
+  "set": "final",
+  "label": "malware",
+  "malware": "ProxyBack/HtBot",
+  "files": [
+   {
+    "file": "CTU-Malware-Capture-Botnet-372-1__conn.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-372-1/bro/conn.log",
+    "sha256": "074752da9b89e4271d5ed0dbc265de87df318ab7ef9ee9619e11392b5ffb5c5d"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-372-1__dns.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-372-1/bro/dns.log",
+    "sha256": "6e0010c5ef63a39e7a25fae0cf988c0418e2ab8417cef001b106b5a8cfb877f5"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-372-1__http.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-372-1/bro/http.log",
+    "sha256": "9e565b22044fc2680b785ed3ff71c4ffbf4d7185416ff15f6ec86eb7abe32eef"
+   }
+  ],
+  "host": "192.168.1.116"
+ },
+ {
+  "name": "CTU-Malware-Capture-Botnet-406-1",
+  "set": "final",
+  "label": "malware",
+  "malware": "AdGuardHome.exe",
+  "files": [
+   {
+    "file": "CTU-Malware-Capture-Botnet-406-1__conn.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-406-1/bro/conn.log",
+    "sha256": "a93c677079bc97c4865a669a45daf4d4bd620962e9243b46765c9e221266cb21"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-406-1__dns.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-406-1/bro/dns.log",
+    "sha256": "f6247966ae079192efc6dd339e480c1244bc37ef37069771b07dfa1098106669"
+   }
+  ]
+ },
+ {
+  "name": "CTU-Malware-Capture-Botnet-55",
+  "set": "final",
+  "label": "malware",
+  "malware": "Neris",
+  "files": [
+   {
+    "file": "CTU-Malware-Capture-Botnet-55__conn.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-55/bro/conn.log",
+    "sha256": "ceebe4f338735c19691c7514527264689d168b1d7577ac2974dac30c7bac7d4d"
+   },
+   {
+    "file": "CTU-Malware-Capture-Botnet-55__dns.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-55/bro/dns.log",
+    "sha256": "ebb56b6a09808f0a3dc39bdfb787cae19701c8b98d919f4d4805ffad8c340c12"
+   }
+  ]
+ },
+ {
+  "name": "CTU-Normal-12",
+  "set": "final",
+  "label": "normal",
+  "malware": "",
+  "files": [
+   {
+    "file": "CTU-Normal-12__conn.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Normal-12/bro/conn.log",
+    "sha256": "1834fb7d69d74755bb93689a6df21c825c1f6b5a28b2a0744b659e0668158bcf"
+   },
+   {
+    "file": "CTU-Normal-12__dns.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Normal-12/bro/dns.log",
+    "sha256": "d5bd62c2af9c2bf83006c69f2671899da945673d579d6c9b4997b9481e41e86d"
+   }
+  ]
+ },
+ {
+  "name": "CTU-Normal-14",
+  "set": "final",
+  "label": "normal",
+  "malware": "",
+  "files": [
+   {
+    "file": "CTU-Normal-14__conn.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Normal-14/bro/conn.log",
+    "sha256": "990d07962f2712805e4cb9ab320c2d14ed8be758c0759373b181870239704eff"
+   },
+   {
+    "file": "CTU-Normal-14__dns.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Normal-14/bro/dns.log",
+    "sha256": "d1039508dc41f87b554b4e79822465e11e1bf50bcd2dde317328df04f709cf24"
+   },
+   {
+    "file": "CTU-Normal-14__http.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Normal-14/bro/http.log",
+    "sha256": "2c2da52d995352e8cb88f0fcb26cf8c5c3f5afd99ced10314bffb9a9c2dc01e2"
+   }
+  ]
+ },
+ {
+  "name": "CTU-Normal-18",
+  "set": "final",
+  "label": "normal",
+  "malware": "",
+  "files": [
+   {
+    "file": "CTU-Normal-18__conn.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Normal-18/bro/conn.log",
+    "sha256": "dd4a46a41cb9400d169787994f4c372cba0e8147860f2b65e795e9a53463b512"
+   },
+   {
+    "file": "CTU-Normal-18__dns.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Normal-18/bro/dns.log",
+    "sha256": "cbb68e3b1f4f154faaddd7fc518ef21d9ff1f39cdcd7b2b1eeb9c7f8cdd4998b"
+   },
+   {
+    "file": "CTU-Normal-18__http.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Normal-18/bro/http.log",
+    "sha256": "f40d501ee8474ff0165d3a83b2dd85652953feaa858afca8e05914dca8ab0950"
+   }
+  ]
+ },
+ {
+  "name": "CTU-Normal-33",
+  "set": "final",
+  "label": "normal",
+  "malware": "",
+  "files": [
+   {
+    "file": "CTU-Normal-33__conn.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Normal-33/bro/conn.log",
+    "sha256": "02bace3f6d89b9732854208c8bb6f01cc1c1fd4cbf7c0e5ec01235e0ed0f3a79"
+   },
+   {
+    "file": "CTU-Normal-33__dns.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Normal-33/bro/dns.log",
+    "sha256": "e97a70e39296d9d1e7c56b49752eb454b320ab818086e089e9250a5999d6a855"
+   },
+   {
+    "file": "CTU-Normal-33__http.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Normal-33/bro/http.log",
+    "sha256": "479508c7faa1cee2414c629d780f8eeb3b65a48334e8ad2b984815f80914de86"
+   }
+  ]
+ },
+ {
+  "name": "CTU-Normal-6-filtered",
+  "set": "final",
+  "label": "normal",
+  "malware": "",
+  "files": [
+   {
+    "file": "CTU-Normal-6-filtered__conn.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Normal-6-filtered/bro/conn.log",
+    "sha256": "68ba4afe07c7c9675089d0d37c9307aa1da96b0459cdaeb7d575d7346ef13132"
+   },
+   {
+    "file": "CTU-Normal-6-filtered__dns.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Normal-6-filtered/bro/dns.log",
+    "sha256": "6298434296f17cf73b56cd5a540200c18da7be83c07bc97f80950dd0d85a1aaf"
+   },
+   {
+    "file": "CTU-Normal-6-filtered__http.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Normal-6-filtered/bro/http.log",
+    "sha256": "af74e8cac9d29a3b42412718fc5525bfe83e31e883634caf07f7520e4ff0c938"
+   }
+  ]
+ },
+ {
+  "name": "CTU-Normal-7",
+  "set": "final",
+  "label": "normal",
+  "malware": "",
+  "files": [
+   {
+    "file": "CTU-Normal-7__conn.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Normal-7/bro/conn.log",
+    "sha256": "ae4597ae324972fc2a45c5def55d05156353f94632b60fbf1ea1fedfe429683b"
+   },
+   {
+    "file": "CTU-Normal-7__dns.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Normal-7/bro/dns.log",
+    "sha256": "74ead65e1fa43de36a0abc49c50481486db1158b11c18037498b4f8627ce56db"
+   },
+   {
+    "file": "CTU-Normal-7__http.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Normal-7/bro/http.log",
+    "sha256": "c437292872c069f9887d06155105f5069eaee8c6b56b7374d0e70548446b19b5"
+   }
+  ]
+ },
+ {
+  "name": "CTU-Normal-8-1",
+  "set": "final",
+  "label": "normal",
+  "malware": "",
+  "files": [
+   {
+    "file": "CTU-Normal-8-1__conn.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Normal-8-1/bro/conn.log",
+    "sha256": "ead3e3d40d0225bad5f985185b1235cc102ef723c1e72831cf2995945f6c0feb"
+   },
+   {
+    "file": "CTU-Normal-8-1__dns.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Normal-8-1/bro/dns.log",
+    "sha256": "4e77e8ee368fe3b900c5e8c92113ba639a455a4e4e9c30e7dd3a9908fc17c3be"
+   }
+  ]
+ },
+ {
+  "name": "CTU-Normal-8-2",
+  "set": "final",
+  "label": "normal",
+  "malware": "",
+  "files": [
+   {
+    "file": "CTU-Normal-8-2__conn.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Normal-8-2/bro/conn.log",
+    "sha256": "034b8cd7f1a7c3de462401e9a2260f02a4bffa1d48e901c16e50f428c21dc84a"
+   },
+   {
+    "file": "CTU-Normal-8-2__dns.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Normal-8-2/bro/dns.log",
+    "sha256": "e9e37fb019aafbe7334fed72683f96c9cadfcb750fb78656e462ad3d53944de7"
+   }
+  ]
+ },
+ {
+  "name": "CTU-Normal-9",
+  "set": "final",
+  "label": "normal",
+  "malware": "",
+  "files": [
+   {
+    "file": "CTU-Normal-9__conn.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Normal-9/bro/conn.log",
+    "sha256": "28e8bec02a8be3a20f7991f3a44ea15d3a375b0396d6773c0c7745500c888018"
+   },
+   {
+    "file": "CTU-Normal-9__dns.log",
+    "url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Normal-9/bro/dns.log",
+    "sha256": "682fbfeaf5e274dcef616e93292fba08abed1e94812ee426fe810785c543cc3f"
+   }
+  ]
+ }
+]
