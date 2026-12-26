@@ -27,10 +27,15 @@ startup warning.
   per 60 seconds per worker).
 - **Input Validation:** IP addresses passed to `/mark_intel` and
   `/threat_intel/<ip>` are validated with Python's `ipaddress.ip_address`.
-- **Atomic Persistence:** Writes to `threat_intel.json` use a lock file and
-  atomic temp-file replacement (`os.replace`).
+- **Atomic Persistence:** Writes to `threat_intel.json` use an
+  operating system file lock, released even if the server is killed, and an
+  atomic file replacement (`os.replace`).
 - **CSV Formula Injection Protection:** Exported CSV cells beginning with
   `=`, `+`, `-`, `@`, tab, or carriage return are prefixed with `'`.
+
+## Supported Versions
+
+Only the latest release gets security fixes.
 
 ## Production Deployment Checklist
 
@@ -47,6 +52,8 @@ Before exposing OmniLog beyond `localhost`:
 5. Note that the in-memory upload rate limiter operates per worker when running
    multiple Gunicorn workers; enforce global rate limiting at your proxy.
 6. Restrict network access to the API port and monitor container logs.
+7. Set `REPORT_RETENTION_DAYS`. Saved reports keep evidence lines, which may
+   contain sensitive data.
 
 ## Privacy Note
 
