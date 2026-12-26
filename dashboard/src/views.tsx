@@ -112,7 +112,7 @@ export function Alerts({
   return (
     <>
     <div className={selected ? 'hide-narrow' : undefined}>
-      <PageHead title="Alerts" note="Most serious first. Select one to see its evidence." />
+      <PageHead title="Alerts" />
     </div>
     <div className={`split${selected ? ' has-selection' : ''}`}>
       <div className="list-panel">
@@ -120,7 +120,7 @@ export function Alerts({
           <input
             className="input"
             type="search"
-            placeholder="Search address, detection, technique"
+            placeholder="Search"
             aria-label="Search alerts"
             value={query}
             onChange={e => change({ query: e.target.value })}
@@ -159,7 +159,7 @@ export function Alerts({
                     <span className="t-13 muted">{VERDICT_LABEL[a.classification]}</span>
                   </span>
                   <span className="alert-row-title">{title(a)}</span>
-                  <span className="alert-row-path mono">
+                  <span className="alert-row-path">
                     <span>{a.source_ip}</span>
                     {a.dest_ip && (
                       <>
@@ -204,29 +204,14 @@ export function Alerts({
             </p>
           )}
           <dl className="field-list">
-            <CopyField label="Source" value={current.source_ip} mono />
-            <CopyField label="Target" value={current.dest_ip ?? null} mono />
-            <CopyField label="Events" value={String(current.event_count)} mono />
-            <CopyField label="First seen (UTC)" value={current.time_known === false ? MISSING : when(current.window_start, true)} mono />
-            <CopyField label="Last seen (UTC)" value={current.time_known === false ? MISSING : when(current.window_end, true)} mono />
-            <CopyField label="MITRE ATT&CK" value={current.mitre ?? null} mono />
+            <CopyField label="Source" value={current.source_ip} />
+            <CopyField label="Target" value={current.dest_ip ?? null} />
+            <CopyField label="Events" value={String(current.event_count)} />
+            <CopyField label="First seen, UTC" value={current.time_known === false ? MISSING : when(current.window_start, true)} />
+            <CopyField label="Last seen, UTC" value={current.time_known === false ? MISSING : when(current.window_end, true)} />
+            <CopyField label="MITRE ATT&CK" value={current.mitre ?? null} />
             <CopyField label="Basis" value={current.classification_source || current.detection_confidence || null} />
           </dl>
-          {contextEntries.length > 0 && (
-            <div>
-              <h3>Context</h3>
-              <dl className="field-list">
-                {contextEntries.map(([k, v]) => (
-                  <CopyField
-                    key={k}
-                    label={contextLabel(k)}
-                    value={String(v)}
-                    mono={/ip|mac|port|hash/i.test(k)}
-                  />
-                ))}
-              </dl>
-            </div>
-          )}
           {!!current.raw_logs?.length && (
             <div>
               <h3>
@@ -243,6 +228,20 @@ export function Alerts({
                 ))}
               </ol>
             </div>
+          )}
+          {contextEntries.length > 0 && (
+            <details>
+              <summary>More about this computer</summary>
+              <dl className="field-list">
+                {contextEntries.map(([k, v]) => (
+                  <CopyField
+                    key={k}
+                    label={contextLabel(k)}
+                    value={String(v)}
+                  />
+                ))}
+              </dl>
+            </details>
           )}
           {isIp(current.tag_ip ?? '') && (
             <div className="detail-actions">
@@ -281,7 +280,7 @@ export function Sources({ alerts, open }: { alerts: Alert[]; open: (a: Alert, qu
   }
   return (
     <>
-    <PageHead title="Sources" note="Who or what each alert came from." />
+    <PageHead title="Sources" />
     <div className="data-table-wrap">
       <table>
         <thead>
@@ -296,12 +295,12 @@ export function Sources({ alerts, open }: { alerts: Alert[]; open: (a: Alert, qu
           {[...groups].slice(0, limit).map(([ip, list]) => (
             <tr key={ip}>
               <td data-label="Source">
-                <button type="button" className="mono text-link" onClick={() => open(list[0], ip)}>
+                <button type="button" className="text-link" onClick={() => open(list[0], ip)}>
                   {ip}
                 </button>
               </td>
               <td data-label="Highest severity"><StatusBadge level={sev(list[0])} /></td>
-              <td data-label="Alerts" className="mono">{list.length}</td>
+              <td data-label="Alerts">{list.length}</td>
               <td data-label="Detections">{[...new Set(list.map(title))].join(', ')}</td>
             </tr>
           ))}
@@ -333,7 +332,7 @@ export function Detections({ checks, alerts }: { checks: Check[]; alerts: Alert[
     .sort((a, b) => Number(b.raised > 0) - Number(a.raised > 0) || SEVERITIES.indexOf(a.severity) - SEVERITIES.indexOf(b.severity))
   return (
     <>
-    <PageHead title="Detections" note={`${rows.filter(c => c.raised).length} of ${rows.length} checks raised an alert on this file.`} />
+    <PageHead title="Detections" note={`${rows.filter(c => c.raised).length} of ${rows.length} checks raised an alert`} />
     <div className="data-table-wrap">
       <table>
         <thead>
@@ -341,17 +340,20 @@ export function Detections({ checks, alerts }: { checks: Check[]; alerts: Alert[
             <th>Check</th>
             <th>Severity</th>
             <th>MITRE</th>
-            <th>What it looks for</th>
             <th>Result</th>
           </tr>
         </thead>
         <tbody>
           {rows.map(c => (
             <tr key={c.name}>
-              <td data-label="Check" className="strong">{c.name}</td>
+              <td data-label="Check">
+                <span>
+                  <strong>{c.name}</strong>
+                  <span className="cell-note">{c.meaning}</span>
+                </span>
+              </td>
               <td data-label="Severity"><StatusBadge level={c.severity} /></td>
-              <td data-label="MITRE" className="mono nowrap">{c.mitre || '—'}</td>
-              <td data-label="What it looks for" className="muted">{c.meaning}</td>
+              <td data-label="MITRE" className="nowrap">{c.mitre || '—'}</td>
               <td data-label="Result" className={c.raised ? 'raised' : 'muted'}>
                 {c.raised ? `${c.raised.toLocaleString()} raised` : 'None'}
               </td>

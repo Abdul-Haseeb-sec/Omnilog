@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { AlertCircle, Upload, X } from 'lucide-react'
 import type { Run } from '../lib'
-import { PageHead } from './PageHead'
 import { when } from '../lib'
 
 export function StartScreen({
@@ -28,11 +27,9 @@ export function StartScreen({
   const [over, setOver] = useState(false)
 
   return (
-    <div className="start-wrap">
-      <PageHead
-        title="Analyse a capture or log"
-        note="OmniLog looks for attacks, then shows who was hit, by whom, and the lines that prove it."
-      />
+    <>
+      <div className="field start">
+      <h1>See the attack inside a file</h1>
       <section
         className={`drop-card${over ? ' is-over' : ''}`}
         aria-label="Upload capture or log file"
@@ -53,14 +50,14 @@ export function StartScreen({
           if (f && !disabled) onDropFile(f)
         }}
       >
-        <Upload size={28} strokeWidth={1.5} aria-hidden="true" />
-        <p className="drop-title">Drop a file here</p>
+        <Upload size={30} strokeWidth={1.5} aria-hidden="true" />
+        <p className="drop-title">Drop a capture or log here</p>
         <div className="drop-actions">
-          <button type="button" className="btn primary lg" disabled={disabled} onClick={onChoose}>
+          <button type="button" className="btn on-field solid" disabled={disabled} onClick={onChoose}>
             Choose file
           </button>
-          <button type="button" className="btn ghost" disabled={disabled} onClick={onSample}>
-            Try sample auth log
+          <button type="button" className="btn on-field" disabled={disabled} onClick={onSample}>
+            Try a sample
           </button>
         </div>
       </section>
@@ -75,43 +72,29 @@ export function StartScreen({
         </div>
       )}
 
-      <dl className="reads">
-        <div>
-          <dt>Packet captures</dt>
-          <dd>pcap, pcapng, cap, and gz copies of them</dd>
-        </div>
-        <div>
-          <dt>Logs</dt>
-          <dd>Linux auth and syslog, Apache, nginx, Zeek, Suricata, csv, json, txt</dd>
-        </div>
-        <div>
-          <dt>Windows events</dt>
-          <dd>Event Viewer files saved as XML, or JSON exports</dd>
-        </div>
-        <div>
-          <dt>Largest file</dt>
-          <dd>{maxMb} MB</dd>
-        </div>
-      </dl>
+      <p className="field-sub">
+        Packet captures, Zeek, Suricata, Windows, Linux and web server logs, up to {maxMb} MB
+      </p>
+      </div>
 
       {recent.length > 0 && (
-        <section className="recent" aria-labelledby="recent-title">
-          <h2 id="recent-title">Recent analyses</h2>
+        <section className="page recent" aria-labelledby="recent-title">
+          <h2 id="recent-title">Recent</h2>
           <ul>
             {recent.slice(0, 5).map(r => (
               <li key={r.id}>
                 <button type="button" className="recent-row" onClick={() => onOpenRun(r.id)}>
-                  <span className="mono recent-file">{r.file || r.id}</span>
+                  <span className="recent-file">{r.file || r.id}</span>
                   <span className="muted">
                     {r.alert_count === 0 ? 'No alerts' : `${r.alert_count.toLocaleString()} ${r.alert_count === 1 ? 'alert' : 'alerts'}`}
                   </span>
-                  <span className="mono muted">{when(r.timestamp).slice(0, 16)}</span>
+                  <span className="muted">{when(r.timestamp).slice(0, 16)}</span>
                 </button>
               </li>
             ))}
           </ul>
         </section>
       )}
-    </div>
+    </>
   )
 }

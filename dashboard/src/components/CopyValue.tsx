@@ -2,20 +2,7 @@ import { useEffect, useState } from 'react'
 import { Check, Copy } from 'lucide-react'
 import { MISSING } from '../lib'
 
-export function CopyButton({
-  text,
-  label = 'Copy',
-  copiedLabel = 'Copied',
-  className = 'copy-btn',
-  describe,
-}: {
-  text: string
-  label?: string
-  copiedLabel?: string
-  className?: string
-  /** Spoken name when "Copy" alone would not say what is copied */
-  describe?: string
-}) {
+function useCopy(text: string) {
   const [copied, setCopied] = useState(false)
 
   useEffect(() => {
@@ -24,7 +11,7 @@ export function CopyButton({
     return () => window.clearTimeout(id)
   }, [copied])
 
-  const onCopy = async () => {
+  const copy = async () => {
     try {
       await navigator.clipboard.writeText(text)
       setCopied(true)
@@ -43,16 +30,43 @@ export function CopyButton({
       }
     }
   }
+  return { copied, copy }
+}
 
+export function CopyButton({
+  text,
+  label = 'Copy',
+  copiedLabel = 'Copied',
+  className = 'copy-btn',
+  describe,
+}: {
+  text: string
+  label?: string
+  copiedLabel?: string
+  className?: string
+  /** Spoken name when "Copy" alone would not say what is copied */
+  describe?: string
+}) {
+  const { copied, copy } = useCopy(text)
   return (
     <button
       type="button"
       className={`${className}${copied ? ' copied' : ''}`}
-      onClick={onCopy}
+      onClick={copy}
       aria-label={copied ? copiedLabel : (describe ?? label)}
     >
-      {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+      {copied ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}
       <span>{copied ? copiedLabel : label}</span>
+    </button>
+  )
+}
+
+/** A value that copies itself when pressed */
+export function CopyText({ label, value }: { label: string; value: string }) {
+  const { copied, copy } = useCopy(value)
+  return (
+    <button type="button" className="copy-text" title={`Copy ${label}`} aria-label={`${label} ${value}, copy`} onClick={copy}>
+      {copied ? 'Copied' : value}
     </button>
   )
 }

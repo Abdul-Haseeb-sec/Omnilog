@@ -25,6 +25,7 @@ import {
   api,
   download,
   formatBytes,
+  isIncomplete,
   readKey,
   sampleFile,
   sev,
@@ -70,12 +71,16 @@ const savedTheme = () => {
 
 function BrandMark() {
   return (
-    <svg className="brand-mark" viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M3 5h18M3 12h7M15 12h6M3 19h12" stroke="currentColor" strokeWidth="2" fill="none" />
-      <path d="M12.5 8.5v7M18 15.5v7" stroke="var(--mark)" strokeWidth="2.5" fill="none" />
+    <svg className="brand-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" aria-hidden="true">
+      <path d="M18.6 8.2a7.6 7.6 0 1 0 0 7.6" />
+      <path d="M9.5 12H22" strokeLinecap="round" />
     </svg>
   )
 }
+
+/** The mood of the page: calm until a file says otherwise */
+const stateOf = (report: Report | null) =>
+  !report ? 'idle' : (SEVERITIES.find(s => report.alerts.some(a => sev(a) === s)) ?? (isIncomplete(report) ? 'medium' : 'clean'))
 
 export default function App() {
   const [report, setReport] = useState<Report | null>(null)
@@ -254,7 +259,7 @@ export default function App() {
   const navButton = (t: Tab, Icon: typeof Upload, label: string = t) => (
     <li key={t}>
       <button type="button" className="nav-btn" aria-current={tab === t ? 'page' : undefined} onClick={() => go(t)}>
-        <Icon size={18} strokeWidth={1.75} aria-hidden="true" />
+        <Icon size={19} strokeWidth={1.75} aria-hidden="true" />
         <span className="nav-label">{label}</span>
         {t === 'Alerts' && report && <span className="nav-count">{report.alerts.length.toLocaleString()}</span>}
       </button>
@@ -264,6 +269,7 @@ export default function App() {
   return (
     <div
       className="app"
+      data-state={stateOf(report)}
       onDragOver={e => {
         e.preventDefault()
         if (report || onSaved) setDragging(true)
@@ -281,47 +287,30 @@ export default function App() {
       <a className="skip-link" href="#content">
         Skip to content
       </a>
-      <nav className="sidebar" aria-label="Sections">
-        <span className="brand">
+      <header className="topbar">
+        <div className="brand">
           <BrandMark />
           <span className="brand-name">OmniLog</span>
-        </span>
-        <h2 className="nav-group" id="nav-report">{report ? 'This report' : 'Start'}</h2>
-        <ul aria-labelledby="nav-report">
-          {report ? REPORT_TABS.map(([t, Icon]) => navButton(t, Icon)) : navButton('Overview', Upload, 'Analyse')}
-        </ul>
-        <h2 className="nav-group" id="nav-saved">Saved</h2>
-        <ul aria-labelledby="nav-saved">{SAVED_TABS.map(([t, Icon, label]) => navButton(t, Icon, label))}</ul>
-      </nav>
-
-      <header className="topbar">
-        <BrandMark />
-        <div className="case">
-          {report ? (
-            <>
-              <span className="case-file mono" title={cov?.file}>{cov?.file ?? 'Saved report'}</span>
-              <span className="case-meta">
-                {cov?.format && <span>{cov.format}</span>}
-                <span>Analysed {when(report.timestamp).slice(0, 16)} UTC</span>
-              </span>
-            </>
-          ) : (
-            <span className="case-meta">No file open</span>
-          )}
+          {report && <span className="case-file" title={cov?.file}>{cov?.file ?? 'Saved report'}</span>}
         </div>
+        <nav className="nav" aria-label="Sections">
+          <ul>
+            {report ? REPORT_TABS.map(([t, Icon]) => navButton(t, Icon)) : navButton('Overview', Upload, 'Analyse')}
+            {SAVED_TABS.map(([t, Icon, label]) => navButton(t, Icon, label))}
+          </ul>
+        </nav>
         <div className="tools">
           {report && (
             <div ref={exportWrap} className="menu-wrap">
               <button
                 ref={exportButton}
                 type="button"
-                className="btn"
+                className="icon-btn"
                 aria-label="Export"
                 aria-expanded={exportOpen}
                 onClick={() => setExportOpen(o => !o)}
               >
-                <Download size={15} aria-hidden="true" />
-                <span className="btn-label">Export</span>
+                <Download size={18} aria-hidden="true" />
               </button>
               {exportOpen && (
                 <div className="menu-pop">
@@ -352,13 +341,13 @@ export default function App() {
           {(report || onSaved) && (
             <button
               type="button"
-              className="btn primary"
+              className="btn on-field solid"
               aria-label="Analyse file"
               disabled={!!busyFile}
               onClick={() => fileInput.current?.click()}
             >
               <Upload size={15} aria-hidden="true" />
-              <span className="btn-label">Analyse file</span>
+              <span className="btn-label">New file</span>
             </button>
           )}
           <button
@@ -414,22 +403,22 @@ export default function App() {
           <>
             {report && (
               <>
-                <div className="tab-panel" hidden={tab !== 'Overview'}>
+                <div hidden={tab !== 'Overview'}>
                   <Overview report={report} open={openAlert} />
                 </div>
-                <div className="tab-panel" hidden={tab !== 'Alerts'}>
+                <div className="page" hidden={tab !== 'Alerts'}>
                   <Alerts alerts={report.alerts} selected={selected} select={setSelected} tag={tag} filter={filter} setFilter={setFilter} />
                 </div>
-                <div className="tab-panel" hidden={tab !== 'Sources'}>
+                <div className="page" hidden={tab !== 'Sources'}>
                   <Sources alerts={report.alerts} open={openAlert} />
                 </div>
-                <div className="tab-panel" hidden={tab !== 'Detections'}>
+                <div className="page" hidden={tab !== 'Detections'}>
                   <Detections checks={report.checks ?? []} alerts={report.alerts} />
                 </div>
               </>
             )}
-            <div className="tab-panel" hidden={tab !== 'Intel'}>
-              <PageHead title="Saved addresses" note="Addresses you marked. Every new analysis uses these verdicts." />
+            <div className="page" hidden={tab !== 'Intel'}>
+              <PageHead title="Addresses" note="Verdicts you gave, used in every new analysis" />
               {Object.keys(intel).length === 0 ? (
                 <EmptyState
                   title="No saved addresses"
@@ -449,7 +438,7 @@ export default function App() {
                     <tbody>
                       {Object.entries(intel).map(([ip, v]) => (
                         <tr key={ip}>
-                          <td data-label="Address" className="mono">{ip}</td>
+                          <td data-label="Address">{ip}</td>
                           <td data-label="Verdict">{VERDICT_LABEL[v.classification]}</td>
                           <td data-label="Source" className="muted">{v.source || 'Manual Tag'}</td>
                           <td className="cell-action">
@@ -469,8 +458,8 @@ export default function App() {
                 </div>
               )}
             </div>
-            <div className="tab-panel" hidden={tab !== 'History'}>
-              <PageHead title="History" note="Every report saved on this server, newest first." />
+            <div className="page" hidden={tab !== 'History'}>
+              <PageHead title="History" />
               {runs.length === 0 ? (
                 <EmptyState
                   title="No saved analyses yet"
@@ -490,9 +479,9 @@ export default function App() {
                     <tbody>
                       {runs.map(r => (
                         <tr key={r.id}>
-                          <td data-label="Analysed (UTC)" className="mono">{when(r.timestamp)}</td>
-                          <td data-label="File" className="mono">{r.file || r.id}</td>
-                          <td data-label="Alerts" className="mono">{r.alert_count}</td>
+                          <td data-label="Analysed (UTC)">{when(r.timestamp)}</td>
+                          <td data-label="File">{r.file || r.id}</td>
+                          <td data-label="Alerts">{r.alert_count}</td>
                           <td className="cell-action">
                             <button type="button" className="btn" onClick={() => loadRun(r.id)}>
                               Open

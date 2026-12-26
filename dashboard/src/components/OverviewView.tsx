@@ -4,14 +4,15 @@ import {
   SEVERITIES,
   SEV_LABEL,
   buildIncidentSummary,
+  ctxValue,
   extractIncident,
   sev,
   skippedText,
   title,
   when,
 } from '../lib'
-import { CopyButton, CopyField } from './CopyValue'
-import { CleanBadge, IncompleteBadge, StatusBadge } from './StatusBadge'
+import { CopyButton, CopyText } from './CopyValue'
+import { StatusBadge } from './StatusBadge'
 
 interface Group {
   name: string
@@ -38,7 +39,7 @@ function groupAlerts(alerts: Alert[]): Group[] {
       groups.set(title(a), { name: title(a), alerts: [a], start, end, events: a.event_count })
     }
   }
-  return [...groups.values()]
+  return [...groups.values()].sort((a, b) => a.start - b.start)
 }
 
 /** When the recorded events happened, thinned to what a lane can show. */
@@ -58,7 +59,7 @@ function eventMarks(g: Group): number[] {
 function AlertTimeline({ alerts, open }: { alerts: Alert[]; open: (a: Alert, query?: string) => void }) {
   const groups = useMemo(() => groupAlerts(alerts), [alerts])
   if (!groups.length) {
-    return <p className="t-13 muted">These records carry no timestamps, so no timeline can be drawn.</p>
+    return <p className="muted center">These records have no times, so there is no timeline.</p>
   }
 
   const min = groups.reduce((n, g) => Math.min(n, g.start), Infinity)
@@ -72,7 +73,7 @@ function AlertTimeline({ alerts, open }: { alerts: Alert[]; open: (a: Alert, que
 
   return (
     <div className="lanes">
-      <div className="lane-axis mono" aria-hidden="true">
+      <div className="lane-axis" aria-hidden="true">
         <span>{when(new Date(min).toISOString()).slice(0, 10)} UTC</span>
         <span className="lane-ticks">
           {[0, 0.25, 0.5, 0.75, 1].map(f => (
@@ -95,7 +96,7 @@ function AlertTimeline({ alerts, open }: { alerts: Alert[]; open: (a: Alert, que
               <strong>{g.name}</strong>
               <span className="lane-meta">
                 <StatusBadge level={sev(first)} />
-                <span className="mono">{sources === 1 ? first.source_ip : `${sources.toLocaleString()} sources`}</span>
+                <span>{sources === 1 ? first.source_ip : `${sources.toLocaleString()} sources`}</span>
               </span>
             </span>
             <span className={`lane-track sev-${sev(first)}`} aria-hidden="true">
@@ -104,7 +105,7 @@ function AlertTimeline({ alerts, open }: { alerts: Alert[]; open: (a: Alert, que
                 <span key={ms} className="lane-mark" style={{ left: `${at(ms)}%` }} />
               ))}
             </span>
-            <span className="lane-count mono">
+            <span className="lane-count">
               {g.events.toLocaleString()} <span>{g.events === 1 ? 'event' : 'events'}</span>
             </span>
           </button>
@@ -114,18 +115,32 @@ function AlertTimeline({ alerts, open }: { alerts: Alert[]; open: (a: Alert, que
   )
 }
 
-/** Only what the file told us; everything it did not is named once, not row by row. */
-function Fields({ fields }: { fields: [label: string, value: string | null, mono?: boolean][] }) {
-  const missing = fields.filter(([, v]) => !v?.toString().trim()).map(([label]) => label)
+type Detail = [label: string, value: string | null]
+
+/** One side of the incident: the name that identifies it, then what else the file told us */
+function Party({ role, details }: { role: string; details: Detail[] }) {
+  const known = details.filter((d): d is [string, string] => !!d[1]?.trim())
+  const [name, ...rest] = known
   return (
-    <>
-      <dl className="field-list">
-        {fields.filter(([label]) => !missing.includes(label)).map(([label, value, mono]) => (
-          <CopyField key={label} label={label} value={value} mono={mono} />
-        ))}
-      </dl>
-      {missing.length > 0 && <p className="t-13 muted fields-note">Not in this file: {missing.join(', ')}</p>}
-    </>
+    <section className="party" aria-label={role}>
+      <h2>{role}</h2>
+      {name ? (
+        <p className="party-name">
+          <CopyText label={name[0]} value={name[1]} />
+        </p>
+      ) : (
+        <p className="party-name unknown">Not identified</p>
+      )}
+      {rest.length > 0 && (
+        <ul>
+          {rest.map(([label, value]) => (
+            <li key={label}>
+              <CopyText label={label} value={value} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   )
 }
 
@@ -137,201 +152,143 @@ export function OverviewView({
   open: (a: Alert, query?: string) => void
 }) {
   const summary = useMemo(() => extractIncident(report), [report])
-  const { primary, highestSeverity, counts, incomplete, skipped, plainText, victim, attacker, otherAttackers } = summary
+  const { primary, counts, incomplete, skipped, plainText, victim, attacker, otherAttackers } = summary
   const cov = report.coverage
-
-  const headline = highestSeverity
-    ? `${report.alerts.length.toLocaleString()} ${report.alerts.length === 1 ? 'alert' : 'alerts'} found`
-    : incomplete
-      ? 'Incomplete check'
-      : 'No threats found by these checks'
-
   const incidentText = useMemo(() => buildIncidentSummary(report), [report])
 
+  const malware = primary && ctxValue(primary, 'Malware')
+  const headline = primary
+    ? malware
+      ? `${malware} found on ${victim.hostName ?? victim.ip ?? primary.source_ip}`
+      : title(primary)
+    : incomplete
+      ? 'Only part of this file was checked'
+      : 'No threats found'
+
+  // Anything that was not checked is said up front, never left to a footnote
+  const notices = [
+    skipped > 0 && `${skippedText(skipped, cov?.format)} not understood and could not be checked.`,
+    cov?.truncated && 'The capture ends part way through a packet. Everything before that was checked.',
+    plainText && 'Read as plain text, so only signature checks ran. Use a structured log or packet capture for a full check.',
+    !!cov?.untimed && `${cov.untimed.toLocaleString()} records had no readable date, so timing checks may have missed activity.`,
+  ].filter((n): n is string => !!n)
+
+  const incidents = report.incidents ?? []
+  const plural = (n: number, word: string) => `${n.toLocaleString()} ${n === 1 ? word : `${word}s`}`
+  const unit = cov?.format === 'Packet capture' ? 'packets' : 'records'
+
   return (
-    <div className="overview">
-      <section className="verdict" aria-label="Analysis verdict">
-        <div className="verdict-main">
-          <div className="verdict-headline">
-            <h1>{headline}</h1>
-            {!highestSeverity && !incomplete && <CleanBadge />}
-            {incomplete && <IncompleteBadge />}
+    <>
+      <section className={`field verdict${primary ? '' : ' quiet'}`} aria-label="Analysis verdict">
+        {primary && <p className="field-level">{SEV_LABEL[sev(primary)]}</p>}
+        <h1>{headline}</h1>
+        <p className="field-sub">{primary ? primary.action : incomplete ? null : 'None of the checks raised an alert.'}</p>
+        {primary && (
+          <div className="field-actions">
+            <button type="button" className="btn on-field solid" onClick={() => open(primary)}>
+              See the evidence
+            </button>
+            <CopyButton text={incidentText} label="Copy summary" copiedLabel="Summary copied" className="btn on-field" />
           </div>
-          <p className="verdict-sub">
-            {primary ? (
-              <>
-                Highest priority:{' '}
-                <button type="button" className="inline-link" onClick={() => open(primary)}>
-                  {title(primary)}
-                </button>{' '}
-                on <span className="mono">{primary.source_ip}</span>.{' '}
-                {primary.action || ''}
-              </>
-            ) : incomplete ? (
-              plainText
-                ? 'This file was read as plain text, so only signature checks could run. Upload a structured log or packet capture for full analysis.'
-                : skipped > 0
-                  ? `${skippedText(skipped, cov?.format)} not understood and could not be checked.`
-                  : 'The capture ends part way through a packet, so anything after that point is missing.'
-            ) : (
-              'See Detections for the exact checks that ran against this file.'
-            )}
-          </p>
-        </div>
-        <CopyButton
-          text={incidentText}
-          label="Copy incident summary"
-          copiedLabel="Summary copied"
-          className="btn"
-        />
-        {report.alerts.length > 0 && (
-          <div className="tally">
-            <div className="tally-bar" aria-hidden="true">
-              {SEVERITIES.filter(s => counts[s]).map(s => (
-                <span key={s} className={`sev-${s}`} style={{ flexGrow: counts[s] }} />
-              ))}
+        )}
+        {primary && (
+          <div className="versus">
+            <Party
+              role="Victim"
+              details={[
+                ['host name', victim.hostName],
+                ['IP address', victim.ip],
+                ['user', victim.fullName ?? victim.userAccount],
+                ['user account', victim.fullName ? victim.userAccount : null],
+                ['MAC address', victim.mac],
+              ]}
+            />
+            <div className="versus-link">
+              <span className="versus-line" aria-hidden="true" />
+              {primary.time_known !== false && <time>{when(primary.window_start, true).slice(0, 16)} UTC</time>}
             </div>
-            <ul>
-              {SEVERITIES.map(s => (
-                <li key={s} className={`sev-${s}${counts[s] ? '' : ' none'}`}>
-                  <strong>{counts[s].toLocaleString()}</strong> {SEV_LABEL[s]}
-                </li>
-              ))}
-            </ul>
+            <Party
+              role="Attacker"
+              details={[
+                ['IP address', attacker.ip ?? attacker.c2Ip],
+                ['malware', attacker.malware],
+                ['control server', attacker.c2Ip && attacker.c2Ip !== attacker.ip && attacker.ip ? attacker.c2Ip : null],
+                ['port', attacker.c2Port && `Port ${attacker.c2Port}`],
+                ['other sources', otherAttackers > 0 ? `and ${plural(otherAttackers, 'other source')}` : null],
+              ]}
+            />
           </div>
         )}
       </section>
 
-      {!!report.incidents?.length && report.incidents.length < report.alerts.length && (
-        <section className="panel" aria-label="Incidents">
-          <div className="section-head">
-            <h2>
-              {report.alerts.length.toLocaleString()} alerts, {report.incidents.length.toLocaleString()}{' '}
-              {report.incidents.length === 1 ? 'incident' : 'incidents'}
-            </h2>
-            <p>Alerts about the same computer or attacker, joined in the order they happened.</p>
+      <div className="page overview">
+        {notices.length > 0 && (
+          <div className="coverage-notice" role="note">
+            <strong>Incomplete check</strong>
+            {notices.map(n => (
+              <p key={n}>{n}</p>
+            ))}
           </div>
-          <ul className="incidents">
-            {report.incidents.slice(0, 5).map(inc => {
-              const first = report.alerts.find(a => a.incident === inc.id)
-              return (
-                <li key={inc.id}>
-                  <button type="button" className="incident" disabled={!first} onClick={() => first && open(first, inc.address)}>
-                    <StatusBadge level={inc.severity} />
-                    <span>
-                      <strong className="mono">{inc.address}</strong>
-                      <span className="incident-steps">{inc.steps.join(' → ')}</span>
-                    </span>
-                    <span className="muted">
-                      {inc.alert_count.toLocaleString()} {inc.alert_count === 1 ? 'alert' : 'alerts'}
-                    </span>
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
-          {report.incidents.length > 5 && (
-            <p className="t-13 muted fields-note">
-              The 5 most serious are shown. See Sources for the other {(report.incidents.length - 5).toLocaleString()}.
-            </p>
-          )}
-        </section>
-      )}
+        )}
 
-      {report.alerts.length > 0 && (
-        <section className="panel timeline" aria-label="What happened">
-          <div className="section-head">
-            <h2>What happened</h2>
-            <p>Each mark is a recorded event. Select a row for the evidence.</p>
-          </div>
-          <AlertTimeline alerts={report.alerts} open={open} />
-        </section>
-      )}
+        {report.alerts.length > 0 && (
+          <section aria-label="What happened">
+            <div className="section-head">
+              <h2>
+                {incidents.length === 1 && report.alerts.length > 1
+                  ? `${plural(report.alerts.length, 'alert')}, 1 incident`
+                  : 'What happened'}
+              </h2>
+              <ul className="tally">
+                {SEVERITIES.filter(s => counts[s]).map(s => (
+                  <li key={s} className={`sev-${s}`}>
+                    <strong>{counts[s].toLocaleString()}</strong> {SEV_LABEL[s].toLowerCase()}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <AlertTimeline alerts={report.alerts} open={open} />
+          </section>
+        )}
 
-      <div className="facts">
-        <section className="panel" aria-label="Victim details">
-          <div className="section-head">
-            <h2>Victim</h2>
-            <p>Who was affected</p>
-          </div>
-          <Fields
-            fields={[
-              ['IP', victim.ip, true],
-              ['MAC', victim.mac, true],
-              ['Host name', victim.hostName],
-              ['User account', victim.userAccount],
-              ['Full name', victim.fullName],
-            ]}
-          />
-        </section>
+        {incidents.length > 1 && incidents.length < report.alerts.length && (
+          <section aria-label="Incidents">
+            <div className="section-head">
+              <h2>
+                {plural(report.alerts.length, 'alert')}, {plural(incidents.length, 'incident')}
+              </h2>
+            </div>
+            <ul className="incidents">
+              {incidents.slice(0, 5).map(inc => {
+                const first = report.alerts.find(a => a.incident === inc.id)
+                return (
+                  <li key={inc.id}>
+                    <button type="button" className="incident" disabled={!first} onClick={() => first && open(first, inc.address)}>
+                      <span className="incident-top">
+                        <StatusBadge level={inc.severity} />
+                        <strong>{inc.address}</strong>
+                      </span>
+                      <span className="steps">
+                        {inc.steps.map(step => (
+                          <span key={step}>{step}</span>
+                        ))}
+                      </span>
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+            {incidents.length > 5 && <p className="muted center">{plural(incidents.length - 5, 'more incident')} in Sources</p>}
+          </section>
+        )}
 
-        <section className="panel" aria-label="Attacker details">
-          <div className="section-head">
-            <h2>Attacker</h2>
-            <p>Where it came from</p>
-          </div>
-          <Fields
-            fields={[
-              ['IP', attacker.ip, true],
-              ['Malware name', attacker.malware],
-              ['C2 IP', attacker.c2Ip, true],
-              ['C2 port', attacker.c2Port, true],
-            ]}
-          />
-          {otherAttackers > 0 && (
-            <p className="t-13 muted fields-note">
-              This is the most serious one. {otherAttackers.toLocaleString()} more{' '}
-              {otherAttackers === 1 ? 'source' : 'sources'} did the same; see Sources.
-            </p>
-          )}
-        </section>
-      {cov && (
-        <section className="panel" aria-label="File coverage">
-          <div className="section-head">
-            <h2>What was read</h2>
-            <p>How much of the file was checked</p>
-          </div>
-          <dl className="coverage-grid">
-            <div className="coverage-item">
-              <dt>File</dt>
-              <dd className="mono">{cov.file}</dd>
-            </div>
-            <div className="coverage-item">
-              <dt>Format</dt>
-              <dd>{cov.format}</dd>
-            </div>
-            <div className="coverage-item">
-              <dt>{cov.format !== 'Packet capture' ? 'Records understood' : cov.used == null ? 'Packets read' : 'Packets understood'}</dt>
-              <dd className="mono">
-                {(cov.used ?? cov.read ?? 0).toLocaleString()}
-                {cov.used != null && cov.read != null && ` of ${cov.read.toLocaleString()}`}
-              </dd>
-            </div>
-          </dl>
-          {skipped > 0 && (
-            <p className="coverage-notice">
-              Incomplete check: {skippedText(skipped, cov.format)} not understood and could not be checked.
-            </p>
-          )}
-          {!!cov.untimed && (
-            <p className="coverage-notice">
-              {cov.untimed.toLocaleString()} records had no readable date. Failed logins among them were still counted,
-              but timing checks may have missed activity. Use dates like 2026-12-25 14:30:00.
-            </p>
-          )}
-          {cov.truncated && (
-            <p className="coverage-notice">
-              Incomplete check: the capture ends part way through a packet. Everything before that point was checked.
-            </p>
-          )}
-          {plainText && (
-            <p className="coverage-notice">
-              Incomplete check: unstructured plain text allows signature checks only. Login and traffic analysis require a structured log or packet capture.
-            </p>
-          )}
-        </section>
-      )}
+        {cov && (
+          <p className="coverage muted center">
+            Checked {(cov.used ?? cov.read ?? 0).toLocaleString()}
+            {cov.used != null && cov.read != null && ` of ${cov.read.toLocaleString()}`} {unit} in {cov.file}
+          </p>
+        )}
       </div>
-    </div>
+    </>
   )
 }

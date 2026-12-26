@@ -15,12 +15,10 @@ export function AnalysingScreen({
   const pct = Math.round(ratio * 100)
 
   return (
-    <div className="start-wrap">
+    <div className="field start">
       <section className="progress-card" role="status" aria-live="polite">
-        <div className="progress-head">
           <h1>{uploading ? `Uploading ${fileName}` : `Analysing ${fileName}`}</h1>
-          {uploading && <span className="progress-pct">{pct}%</span>}
-        </div>
+          
         <div className="progress-track" aria-hidden="true">
           {uploading ? (
             <div className="progress-fill" style={{ transform: `scaleX(${ratio})` }} />
@@ -28,12 +26,12 @@ export function AnalysingScreen({
             <div className="progress-fill indeterminate" />
           )}
         </div>
-        <p className="t-13 muted">
+        <p className="field-sub">
           {uploading
-            ? `${formatBytes(progress.loaded)} of ${formatBytes(progress.total)}`
-            : 'Running checks on the server. Larger captures can take a minute.'}
+            ? `${pct}%, ${formatBytes(progress.loaded)} of ${formatBytes(progress.total)}`
+            : 'Large captures can take a minute.'}
         </p>
-        <button type="button" className="btn" onClick={onCancel}>
+        <button type="button" className="btn on-field" onClick={onCancel}>
           Cancel
         </button>
       </section>
