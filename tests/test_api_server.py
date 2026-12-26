@@ -13,7 +13,7 @@ import pytest
 # Add parent dir to path
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 
-from api_server import app, INTEL_FILE, REPORTS_DIR
+from api_server import app, INTEL_FILE
 
 
 @pytest.fixture
@@ -130,7 +130,6 @@ class TestUpload:
         """IPv6 SSH SYN should be processed correctly and generate an alert if it crosses threshold."""
         import dpkt
         import socket
-        import time
         
         # Build synthetic pcap with IPv6 TCP SYN to port 22
         buf = io.BytesIO()

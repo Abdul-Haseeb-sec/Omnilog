@@ -7,13 +7,12 @@ import os
 import tempfile
 import pytest
 import logging
-from datetime import datetime, timezone
 
 # Add parent dir to path so we can import the harness
 import sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 
-from validation.test_harness import parse_log, evaluate_rules, enrich_ip, _parse_syslog, _parse_windows_xml
+from validation.test_harness import parse_log, evaluate_rules, enrich_ip
 
 
 # ── Fixtures ───────────────────────────────────────────────────────────────────
@@ -283,7 +282,6 @@ class TestEvaluateRules:
 
     def test_dynamic_sigma_rule(self):
         """A new YAML rule should be loaded and evaluated automatically."""
-        import tempfile
         import os
         from validation.test_harness import HARNESS_DIR, load_yaml_rules
         
@@ -346,7 +344,6 @@ correlation:
     def test_privilege_escalation_cli_path(self):
         """Ensure the actual CLI path (with default argparse arguments) uses the correct fallback threshold."""
         import subprocess
-        import json
         import os
         import tempfile
         import sys

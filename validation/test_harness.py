@@ -28,7 +28,6 @@ from collections import deque
 import glob
 import yaml
 import sys
-from urllib.parse import unquote
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import extra_detectors  # noqa: E402
