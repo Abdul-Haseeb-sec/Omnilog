@@ -922,8 +922,8 @@ def is_rate_limited(ip, limit=10, window=60):
 
 @app.route('/health', methods=['GET'])
 def health():
-    """Liveness check for hosting platforms. Needs no key and reveals nothing."""
-    return jsonify({'status': 'ok'}), 200
+    """Liveness check for hosting platforms. Needs no key; tells the dashboard the upload limit."""
+    return jsonify({'status': 'ok', 'max_upload_mb': MAX_UPLOAD_MB}), 200
 
 
 @app.route('/upload', methods=['POST'])
