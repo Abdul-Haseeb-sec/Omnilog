@@ -18,8 +18,7 @@ import {
 import type { Alert, AlertFilter, Report, Run, Severity, UploadProgress, Verdict } from './lib'
 import {
   KEY,
-  MAX_UPLOAD_BYTES,
-  MAX_UPLOAD_MB,
+  DEFAULT_UPLOAD_MB,
   NO_FILTER,
   SEVERITIES,
   VERDICT_LABEL,
@@ -89,6 +88,7 @@ export default function App() {
   const [startError, setStartError] = useState<string | null>(null)
   const [intel, setIntel] = useState<Intel>({})
   const [runs, setRuns] = useState<Run[]>([])
+  const [maxMb, setMaxMb] = useState(DEFAULT_UPLOAD_MB)
   const [dragging, setDragging] = useState(false)
   const [exportOpen, setExportOpen] = useState(false)
   const [theme, setTheme] = useState(
@@ -138,6 +138,8 @@ export default function App() {
   // Past reports are listed on the first screen, so a page reload never hides them
   useEffect(() => {
     api<Run[]>('/reports').then(setRuns).catch(e => fail(e, true))
+    // The default stays if this fails; the server enforces its limit either way
+    api<{ max_upload_mb?: number }>('/health').then(h => h.max_upload_mb && setMaxMb(h.max_upload_mb)).catch(() => {})
   }, [fail])
 
   const show = useCallback((r: Report) => {
@@ -153,8 +155,8 @@ export default function App() {
     async (f: File) => {
       setMessage(null)
       setStartError(null)
-      if (f.size > MAX_UPLOAD_BYTES) {
-        const msg = `${f.name} is ${formatBytes(f.size)}. The maximum upload size is ${MAX_UPLOAD_MB} MB.`
+      if (f.size > maxMb * 1024 * 1024) {
+        const msg = `${f.name} is ${formatBytes(f.size)}. The maximum upload size is ${maxMb} MB.`
         if (report) setMessage({ text: msg, bad: true })
         else setStartError(msg)
         return
@@ -170,7 +172,7 @@ export default function App() {
         setBusyFile('')
       }
     },
-    [fail, report, show],
+    [fail, report, show, maxMb],
   )
 
   const go = useCallback(
@@ -395,6 +397,7 @@ export default function App() {
             onDismissError={() => setStartError(null)}
             disabled={!!busyFile}
             recent={runs}
+            maxMb={maxMb}
             onOpenRun={loadRun}
           />
         ) : (

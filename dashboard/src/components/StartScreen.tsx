@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { AlertCircle, Upload, X } from 'lucide-react'
 import type { Run } from '../lib'
 import { PageHead } from './PageHead'
-import { MAX_UPLOAD_MB, when } from '../lib'
+import { when } from '../lib'
 
 export function StartScreen({
   onChoose,
@@ -12,6 +12,7 @@ export function StartScreen({
   onDismissError,
   disabled,
   recent,
+  maxMb,
   onOpenRun,
 }: {
   onChoose: () => void
@@ -21,6 +22,7 @@ export function StartScreen({
   onDismissError: () => void
   disabled: boolean
   recent: Run[]
+  maxMb: number
   onOpenRun: (id: string) => void
 }) {
   const [over, setOver] = useState(false)
@@ -88,7 +90,7 @@ export function StartScreen({
         </div>
         <div>
           <dt>Largest file</dt>
-          <dd>{MAX_UPLOAD_MB} MB</dd>
+          <dd>{maxMb} MB</dd>
         </div>
       </dl>
 

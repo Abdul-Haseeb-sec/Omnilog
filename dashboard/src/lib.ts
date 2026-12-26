@@ -79,8 +79,8 @@ export const VERDICT_LABEL: Record<Verdict, string> = {
   UNKNOWN: 'Needs review',
 }
 
-export const MAX_UPLOAD_MB = 500
-export const MAX_UPLOAD_BYTES = MAX_UPLOAD_MB * 1024 * 1024
+/** Used until the server says what its own limit is */
+export const DEFAULT_UPLOAD_MB = 500
 export const MISSING = 'Not found in this file'
 
 export const sev = (a: Alert): Severity => a.severity ?? 'low'
@@ -164,7 +164,7 @@ export function uploadReport(
         return
       }
       if (xhr.status === 413) {
-        reject(new Error(`This file exceeds the server's ${MAX_UPLOAD_MB} MB upload limit.`))
+        reject(new Error("This file is over the server's upload limit."))
         return
       }
       if (xhr.status === 429) {
