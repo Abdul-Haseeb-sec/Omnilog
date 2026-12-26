@@ -226,7 +226,7 @@ SIGNATURES = [
     (
         "xss",
         re.compile(
-            r'<script[\s>/]|javascript:\s*\w+\(|<\w+[^>]*[\s/"\']on(?:error|load|mouseover|focus|toggle)\s*=',
+            r'<script[\s>/]|javascript:[^&\s]{0,40}?\s*\b(?:alert|prompt|confirm|eval|fetch|atob|import|document|window|location|String)\b\s*[.(\[]|<\w+[^>]*[\s/"\']on(?:error|load|mouseover|focus|toggle)\s*=',
             re.I,
         ),
     ),
@@ -596,6 +596,8 @@ class Observer:
                 )
                 for check in sorted(found - (NOT_IN_WEB if web else WEB_ONLY)):
                     hit = self._add(check, source, r, dest)
+                    if check == "xss" and _is_outside(dest) and not _is_outside(source):
+                        hit["severity"] = "low"  # someone here visiting a site, not an attack on this network
                     # A malware trace is about the machine that made it, whichever log it is in.
                     hit["ran"] = hit.get("ran") or not web or check == "malware_trace"
                     if check == "malware_trace":
