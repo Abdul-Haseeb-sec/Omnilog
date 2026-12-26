@@ -986,7 +986,7 @@ def describe(alert):
     """Attach label, severity, technique, a plain summary and who is who to any alert."""
     kind = alert.get("detection_type", "generic_error")
     known = CHECKS.get(kind) or ENGINE_CHECKS.get(kind)
-    label, severity, mitre, meaning, action = known or ENGINE_CHECKS["generic_error"]
+    label, severity, mitre, meaning, action = known or alert.pop("rule_info", None) or ENGINE_CHECKS["generic_error"]
     if known:
         alert["detection_label"] = label
     logs = alert.get("raw_logs") or []

@@ -59,7 +59,8 @@ EMPTY_VALUES = frozenset({'', '-', '(empty)', 'none', 'null', 'n/a', 'false', 'f
 # ── Custom Minimal YAML Rule Engine ────────────────────────────────────────────
 
 class DetectionRule:
-    def __init__(self, name, selection, threshold, type_name):
+    def __init__(self, name, selection, threshold, type_name, info=None):
+        self.info = info  # label, severity, technique, meaning and next step, for rules people add
         self.name = name
         self.selection = selection
         self.threshold = threshold
@@ -133,8 +134,10 @@ def load_yaml_rules():
                 selection = {}
                 rule_name = None
                 threshold = None
+                about = {}
                 
                 for doc in docs:
+                    about.update({k: doc[k] for k in ('level', 'description', 'tags', 'action') if k in doc})
                     if 'detection' in doc and 'selection' in doc['detection']:
                         selection = doc['detection']['selection']
                         if not rule_name:
@@ -147,7 +150,12 @@ def load_yaml_rules():
                             
                 if selection:
                     type_name = 'ssh_brute_force' if 'SSH' in rule_name else rule_name.lower().replace(' ', '_')
-                    LOADED_RULES.append(DetectionRule(rule_name, selection, threshold, type_name))
+                    level = str(about.get('level', 'low')).lower()
+                    technique = next((t[7:].upper() for t in about.get('tags') or [] if re.match(r'attack\.t\d', t)), '')
+                    LOADED_RULES.append(DetectionRule(rule_name, selection, threshold, type_name, (
+                        rule_name, level if level in extra_detectors.SEVERITY_ORDER else 'low', technique,
+                        ' '.join(str(about.get('description', '')).split()),
+                        str(about.get('action', 'Read the evidence lines and confirm the activity was expected.')))))
         except Exception as e:
             log.warning(f"Failed to load rule {path}: {e}")
 
@@ -1103,6 +1111,9 @@ def evaluate_rules(records, threshold=None, window_hours=1, stats=None):
         if counts[key] >= rule_threshold and key not in alerted:
             alerted[key] = len(alerts)
             alerts.append({'source_ip': orig_h, 'dest_ip': first_dest[key], 'detection_type': detection_type})
+            info = next((r.info for r in LOADED_RULES if r.type_name == detection_type), None)
+            if info and detection_type not in extra_detectors.ENGINE_CHECKS:
+                alerts[-1].update(rule_info=info, detection_label=info[0])
 
     # A capture shows that SSH connections were opened, not that logins failed.
     # Ordinary use opens a few over a day; guessing opens many in a short time.
@@ -1624,7 +1635,9 @@ def main():
         "alerts": [],
         "incidents": [],
         "untimed_records": stats.get("untimed", 0),
-        "checks": extra_detectors.check_catalogue(),
+        "checks": extra_detectors.check_catalogue() + [
+            {"id": r.type_name, "name": r.info[0], "severity": r.info[1], "mitre": r.info[2], "meaning": r.info[3]}
+            for r in LOADED_RULES if r.type_name not in extra_detectors.ENGINE_CHECKS],
     }
 
     if not alerts:
