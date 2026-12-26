@@ -1,0 +1,34 @@
+session,label,malware,alerts
+CTU-Malware-Capture-Botnet-101,malware,Not named,http_error:low; regular_checkins:low; server_rotation:medium
+CTU-Malware-Capture-Botnet-109-1,malware,Cridex,http_error:low; regular_checkins:low; unanswered_calls:medium
+CTU-Malware-Capture-Botnet-113-1,malware,Dridex,http_error:low; server_rotation:medium
+CTU-Malware-Capture-Botnet-120-2,malware,Not named,
+CTU-Malware-Capture-Botnet-126-1,malware,Not named,data_exfiltration:high; dns_anomaly:low; http_error:low; regular_checkins:low
+CTU-Malware-Capture-Botnet-132-1,malware,Not named,unanswered_calls:medium
+CTU-Malware-Capture-Botnet-141-1,malware,Bunitu,data_exfiltration:high; dns_anomaly:medium; http_error:low
+CTU-Malware-Capture-Botnet-163-1,malware,Kazy,http_error:low
+CTU-Malware-Capture-Botnet-176-1,malware,Necurs,port_scan:medium; regular_checkins:low
+CTU-Malware-Capture-Botnet-184-1,malware,Cerber,regular_checkins:low
+CTU-Malware-Capture-Botnet-235-1,malware,Banker,
+CTU-Malware-Capture-Botnet-243-1,malware,TrickBot,server_rotation:medium
+CTU-Malware-Capture-Botnet-252-1,malware,WannaCry,host_sweep:high
+CTU-Malware-Capture-Botnet-260-1,malware,Dridex,regular_checkins:low; server_rotation:medium; unanswered_calls:medium
+CTU-Malware-Capture-Botnet-264-2,malware,Emotet,http_error:low; regular_checkins:low; server_rotation:medium
+CTU-Malware-Capture-Botnet-272-1,malware,Emotet,http_error:low; regular_checkins:low; server_rotation:medium
+CTU-Malware-Capture-Botnet-278-1,malware,Not named,server_rotation:medium
+CTU-Malware-Capture-Botnet-286-1,malware,WannaCry,host_sweep:high
+CTU-Malware-Capture-Botnet-294-1,malware,WannaCry,
+CTU-Malware-Capture-Botnet-302-1,malware,Trickster,
+CTU-Malware-Capture-Botnet-332-1,malware,DownloadGuide,
+CTU-Malware-Capture-Botnet-372-1,malware,ProxyBack/HtBot,data_exfiltration:high; http_error:low
+CTU-Malware-Capture-Botnet-406-1,malware,AdGuardHome.exe,
+CTU-Malware-Capture-Botnet-55,malware,Neris,regular_checkins:low; unanswered_calls:medium
+CTU-Normal-12,normal,,port_scan:medium; regular_checkins:low
+CTU-Normal-14,normal,,dns_anomaly:low; http_error:low
+CTU-Normal-18,normal,,
+CTU-Normal-33,normal,,dns_anomaly:low; http_error:low
+CTU-Normal-6-filtered,normal,,
+CTU-Normal-7,normal,,port_scan:medium; regular_checkins:low
+CTU-Normal-8-1,normal,,
+CTU-Normal-8-2,normal,,
+CTU-Normal-9,normal,,
