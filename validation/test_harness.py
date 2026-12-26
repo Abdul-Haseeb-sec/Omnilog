@@ -1617,6 +1617,7 @@ def main():
         "rule_name": "High Volume Anomalies (SSH / DNS / HTTP)",
         "threshold": args.threshold if args.threshold is not None else "auto",
         "alerts": [],
+        "incidents": [],
         "untimed_records": stats.get("untimed", 0),
         "checks": extra_detectors.check_catalogue(),
     }
@@ -1642,6 +1643,7 @@ def main():
 
         for alert in alerts:
             extra_detectors.describe(alert)
+        report['incidents'] = extra_detectors.group_incidents(alerts)
 
         local_intel = _load_json(os.path.join(DATA_DIR, 'threat_intel.json'))
         cache = _load_json(INTEL_CACHE_FILE)

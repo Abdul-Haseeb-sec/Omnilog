@@ -1020,6 +1020,67 @@ def describe(alert):
     )
 
 
+SEVERITY_ORDER = ("critical", "high", "medium", "low")
+
+
+def group_incidents(alerts):
+    """Join alerts that tell one story: the same source, or a victim that went on to act itself.
+
+    Every alert gets an "incident" number. Needs describe() to have run.
+    """
+    parent = list(range(len(alerts)))
+
+    def root(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    first_from = {}  # source -> first alert it raised
+    for i, alert in enumerate(alerts):
+        parent[root(i)] = root(first_from.setdefault(alert["source_ip"], i))
+    for i, alert in enumerate(alerts):
+        victim = alert["victim"].get("ip")
+        if victim in first_from:
+            parent[root(i)] = root(first_from[victim])
+
+    groups = collections.OrderedDict()
+    for i in range(len(alerts)):
+        groups.setdefault(root(i), []).append(i)
+
+    def rank(i):
+        return SEVERITY_ORDER.index(alerts[i]["severity"])
+
+    incidents = []
+    for members in groups.values():
+        timed = sorted((alerts[i]["window_start"], i) for i in members if alerts[i]["time_known"])
+        steps = [alerts[i].get("detection_label") or alerts[i]["detection_type"] for _, i in timed] + [
+            alerts[i].get("detection_label") or alerts[i]["detection_type"] for i in members if not alerts[i]["time_known"]
+        ]
+        worst = min(members, key=rank)
+        seen = collections.Counter(
+            a for i in members for a in {alerts[i]["source_ip"], alerts[i].get("dest_ip")} if a
+        )
+        incidents.append(
+            {
+                "severity": alerts[worst]["severity"],
+                "title": alerts[worst].get("detection_label") or alerts[worst]["detection_type"],
+                "address": max(seen, key=lambda a: (seen[a], a == alerts[worst]["source_ip"])),
+                "steps": list(dict.fromkeys(steps)),
+                "alert_count": len(members),
+                "start": timed[0][0] if timed else None,
+                "end": max(alerts[i]["window_end"] for _, i in timed) if timed else None,
+                "members": members,
+            }
+        )
+    incidents.sort(key=lambda x: (SEVERITY_ORDER.index(x["severity"]), -x["alert_count"]))
+    for number, incident in enumerate(incidents, 1):
+        incident["id"] = number
+        for i in incident.pop("members"):
+            alerts[i]["incident"] = number
+    return incidents
+
+
 def check_catalogue():
     return [
         {"id": k, "name": c[0], "severity": c[1], "mitre": c[2], "meaning": c[3]}
