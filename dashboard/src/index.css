@@ -1118,6 +1118,7 @@ tbody tr:hover {
 }
 
 .cell-action {
+  white-space: nowrap;
   text-align: right;
 }
 
@@ -1511,7 +1512,7 @@ dialog label {
   tbody tr + tr td { border-top: 0; }
   td { display: grid; grid-template-columns: 108px minmax(0, 1fr); gap: 12px; padding: 4px 0; }
   td::before { content: attr(data-label); color: var(--muted); font-family: var(--font-sans); font-size: 0.8125rem; }
-  tbody tr:has(.cell-action) { padding-right: 92px; }
+  tbody tr:has(.cell-action) { padding-right: 132px; }
   td.cell-action { position: absolute; right: 12px; bottom: 8px; display: block; padding: 0; }
   td.cell-action::before { content: none; }
 }

@@ -232,6 +232,16 @@ export default function App() {
     }
   }
 
+  const deleteRun = async (r: Run) => {
+    if (!window.confirm(`Delete the report for ${r.file || r.id}? This cannot be undone.`)) return
+    try {
+      await api(`/reports/${r.id}`, { method: 'DELETE' })
+      setRuns(list => list.filter(x => x.id !== r.id))
+    } catch (e) {
+      fail(e)
+    }
+  }
+
   const loadRun = (id: string) => {
     api<Report>(`/reports/${id}`)
       .then(show)
@@ -486,6 +496,14 @@ export default function App() {
                           <td className="cell-action">
                             <button type="button" className="btn" onClick={() => loadRun(r.id)}>
                               Open
+                            </button>
+                            <button
+                              type="button"
+                              className="icon-btn"
+                              aria-label={`Delete report for ${r.file || r.id}`}
+                              onClick={() => deleteRun(r)}
+                            >
+                              <Trash2 size={15} aria-hidden="true" />
                             </button>
                           </td>
                         </tr>
