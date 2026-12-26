@@ -1709,7 +1709,8 @@ def main():
             start = parse_isoformat(alert['window_start'])
             end = parse_isoformat(alert['window_end'])
             det_type = alert.get('detection_type', 'generic_error')
-            alert['detection_label'] = DETECTION_LABELS.get(det_type, det_type)
+            # describe() already chose the label; it knows cases this table does not
+            alert.setdefault('detection_label', DETECTION_LABELS.get(det_type, det_type))
 
             preset = alert.pop('preset_verdict', None)
 
