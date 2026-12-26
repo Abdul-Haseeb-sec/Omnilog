@@ -7,23 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Gap fixes (25 December 2026)
-- A crafted SSH user name can no longer fake the source address.
-- "Mark safe" now tags the address an alert accuses, not your own machine. That address is also looked up.
-- Failed logins with no date or an ambiguous date are counted, and the report warns.
-- Repeated failures need to fall within 24 hours, or number 40 or more.
-- Suricata flow records and UDP traffic count towards large uploads.
-- New check: one port tried on many computers.
-- Signatures split across in-order packets are found. Family names in mail and web pages are ignored.
-- Hex-coded commands are decoded. Non-SSH logins are no longer labelled as SSH attacks.
+## [3.0.0] - 2026-12-26
 
-### Upgrade note
-- Docker Compose now keeps IP tags and reports in the `omnilog-data` volume. Existing `threat_intel.json` and `reports/` are not moved automatically; see "Upgrading from 2.0.0" in the README.
+A major version because the Docker setup changed. Read the upgrade steps first if you run 2.0.0 in Docker.
+
+### Upgrading from 2.0.0
+- Docker Compose now keeps IP tags and reports in the `omnilog-data` volume. Existing `threat_intel.json` and `reports/` are not moved automatically; see [Upgrading from 2.0.0](docs/DEPLOYMENT.md#docker-compose-recommended).
 - Docker Compose no longer passes `VITE_API_KEY` to the dashboard. Enter the key under **Settings** instead. If you deployed 2.0.0 with it set, change that key: it was readable by anyone who could open the dashboard.
 - Docker Compose now accepts connections from the same machine only. Set `API_KEY` and `OMNILOG_BIND=0.0.0.0`, or put an HTTPS proxy in front, to let others in. Remove `VITE_API_URL` from `.env`.
 - Images built from 2.0.0 contain your `.env` file. Delete them, and change the key if you shared one.
 
 ### Added
+- New public benchmark on labelled traffic, with every result published. On its 33 final sessions, infected computers flagged rose from 6 to 16 of 24, and normal computers wrongly flagged fell from 4 to 2 of 9.
+- New checks: calling an outside address that does not answer, and rotating between a few outside servers.
+- New check: PowerShell downloading over an unencrypted connection, which shows how an infection arrived.
+- Related alerts are joined into incidents.
+- A detection can be added as one YAML file that carries its own tests, severity and wording. Fields can use `|contains`.
+- New check: one port tried on many computers.
 - Slow password guessing on one account from 5 or more outside addresses (Medium).
 - Commands hidden with shell variables, empty quotes, `${IFS}` or carets.
 - Signatures for Cobalt Strike, RedLine, Lumma, LokiBot, IcedID and Agent Tesla traffic, Cobalt Strike default pipes, and Qakbot and Raspberry Robin commands.
@@ -41,10 +41,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - FTP password guessing in packet captures.
 - Dashboard: recent analyses on the first screen, a Cancel button, alert counts on the severity filters, and one timeline row per detection.
 - `API_HOST` and `REPUTATION_LOOKUPS` settings.
-- `tests/test_accuracy.py`, and 18 more scorecard cases (38/38 passing).
+- Guides for testing, deployment, detections, the API and the design. 331 tests, and 39 scorecard cases that now also run in CI.
 
 ### Changed
-- New dashboard design: a navigation sidebar that becomes a rail on tablets and a bottom bar on phones, the open file always named at the top, and an event timeline that marks when each event happened. History and saved addresses open without a report.
+- Redesigned dashboard: one centred layout, less text, and a header colour that shows how serious the result is.
 - The 17 malware patterns that were too broad to ever raise an alert are gone, replaced where a specific trace is documented.
 - Docker builds the dashboard with Node.js 24, because Node.js 20 no longer gets security updates. Werkzeug, Vite and other packages updated to fix known vulnerabilities.
 - `python api_server.py` listens only on this computer unless `API_KEY` is set. Set `API_HOST=0.0.0.0` for the old behaviour.
@@ -57,6 +57,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Large transfers alert only when the data goes to an outside address.
 
 ### Fixed
+- The summary gives the time of the first malware traffic, not of an earlier unrelated alert.
+- Failed lookups that Windows makes by itself (`wpad`, `_ldap`) no longer raise a DNS alert.
+- SSH guessing in captures is found on any port, not only 22.
+- Cloud server names no longer count as DNS tunnelling. A few failed lookups are Low. Click trackers no longer count as script injection.
+- A server killed while saving a tag no longer blocks later tags.
+- The dashboard uses the server's own upload limit. Reports can be deleted in History, or automatically with `REPORT_RETENTION_DAYS`.
+- Login failures from several sources keep their own label instead of being called SSH.
+- A crafted SSH user name can no longer fake the source address.
+- "Mark safe" now tags the address an alert accuses, not your own machine. That address is also looked up.
+- Failed logins with no date or an ambiguous date are counted, and the report warns.
+- Repeated failures need to fall within 24 hours, or number 40 or more.
+- Suricata flow records and UDP traffic count towards large uploads.
+- Signatures split across in-order packets are found. Family names in mail and web pages are ignored.
+- Hex-coded commands are decoded. Non-SSH logins are no longer labelled as SSH attacks.
 - The Detections tab showed "None" for nine checks even when they had raised alerts.
 - Files blocked by Windows antivirus caused a 500 error; they now get a clear message.
 - The test suite saved its reports into the real history.
@@ -67,7 +81,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `run_prod.sh` used Gunicorn's 30-second default, shorter than a long analysis.
 - Saving IP tags under Docker Compose, where the file was mounted on its own.
 - Render's health check requested a page that does not exist.
-- The README overstated malware coverage: 12 of the 29 signatures can raise an alert.
+
+### Removed
+- An unused Azure workflow, two outdated change lists, and a lab guide for scripts that were never included.
 
 ## [2.0.0] - 2026-12-24
 
@@ -96,3 +112,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Real threat-intel enrichment (Manual tags, local cache, AbuseIPDB, AlienVault OTX) with persistent `threat_intel.json`.
 - API-key authentication (`X-API-Key`), CORS lockdown, upload rate limiting, Docker Compose deployment, Gunicorn production script, and GitHub Actions CI.
 - `alarmcheck/run.py` labelled detection scorecard and `tests/` unit test suite.
+
+[Unreleased]: https://github.com/Abdul-Haseeb-sec/Omnilog/compare/v3.0.0...HEAD
+[3.0.0]: https://github.com/Abdul-Haseeb-sec/Omnilog/compare/v2.0.0...v3.0.0
+[2.0.0]: https://github.com/Abdul-Haseeb-sec/Omnilog/releases/tag/v2.0.0
