@@ -103,6 +103,7 @@ ALLOWED_ORIGINS = [
     os.getenv("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(",")
 ]
 MAX_UPLOAD_MB = int(os.getenv("MAX_UPLOAD_MB", "500"))
+REPORT_RETENTION_DAYS = float(os.getenv("REPORT_RETENTION_DAYS") or 0)  # 0 keeps reports until someone deletes them
 API_PORT = int(os.getenv("API_PORT", "5000"))
 SUBPROCESS_TIMEOUT = int(os.getenv("SUBPROCESS_TIMEOUT", "120"))
 # Big logs take about half a second per MB, so the limit grows with the file up to this ceiling.
@@ -1057,6 +1058,7 @@ def upload_file():
                 json.dump(report, hf)
         except OSError:
             log.warning("Failed to persist report to history")
+        prune_reports()
 
         return jsonify(report), 200
 
@@ -1157,6 +1159,19 @@ def delete_threat_intel(ip_addr):
 
     log.info("Removed %s from threat intel", ip_addr)
     return jsonify({'success': True, 'message': f'{ip_addr} removed'})
+
+
+def prune_reports():
+    """Delete reports older than REPORT_RETENTION_DAYS. Off by default."""
+    if REPORT_RETENTION_DAYS <= 0:
+        return
+    oldest = time.time() - REPORT_RETENTION_DAYS * 86400
+    for entry in os.scandir(REPORTS_DIR):
+        try:
+            if entry.name.endswith('.json') and entry.stat().st_mtime < oldest:
+                os.remove(entry.path)
+        except OSError:
+            log.warning("Could not delete old report %s", entry.name)
 
 
 _run_cache: dict = {}  # report path -> (modified time, summary row)
