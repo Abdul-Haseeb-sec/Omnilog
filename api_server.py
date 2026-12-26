@@ -1203,6 +1203,18 @@ def get_report(report_id):
         return jsonify(json.load(f)), 200
 
 
+@app.route('/reports/<report_id>', methods=['DELETE'])
+def delete_report(report_id):
+    """Delete one saved report."""
+    fpath = os.path.join(REPORTS_DIR, f"{secure_filename(report_id)}.json")
+    try:
+        os.remove(fpath)
+    except FileNotFoundError:
+        return jsonify({'error': 'Report not found'}), 404
+    _run_cache.pop(fpath, None)
+    return jsonify({'success': True}), 200
+
+
 def listen_address(key):
     """Without a key anyone who can connect can read reports, so stay on this computer."""
     return '0.0.0.0' if key else '127.0.0.1'
