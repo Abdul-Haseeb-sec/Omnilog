@@ -1490,7 +1490,7 @@ def enrich_ip(ip, alert_data, local_intel, cache):
                     return 'TRUE POSITIVE', 'Automated Triage (DGA/Beacon)', d
                 
                 # Strict regularity = Slow Beacon (True Positive)
-                if stddev is not None and stddev < 2.0 and event_count >= 5:
+                if stddev is not None and stddev < 2.0 and event_count >= 20:
                     d = {'reason': f'Rigid beaconing (stddev {stddev}s)'}
                     d.update(base_details)
                     return 'TRUE POSITIVE', 'Automated Triage (Rigid Timing)', d
