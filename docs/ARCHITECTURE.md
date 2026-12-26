@@ -47,5 +47,6 @@
 | `validation/test_harness.py` | Log readers, rule engine, reputation lookups. Despite its name, this is the engine, not a test |
 | `validation/extra_detectors.py` | Behaviour checks, wording of every alert, incidents |
 | `detections/` | YAML rules and malware signatures |
+| `api/index.py` | Runs the same server on Vercel for the public demo |
 | `dashboard/src/` | React dashboard: `App.tsx` (shell), `views.tsx` (tabs), `lib.ts` (API client, exports), `components/` |
 | `tests/`, `alarmcheck/`, `benchmark/` | See [TESTING.md](TESTING.md) |

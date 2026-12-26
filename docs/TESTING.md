@@ -4,7 +4,7 @@ Three separate checks answer three different questions:
 
 | Check | Question | Size |
 | --- | --- | --- |
-| [Test suite](#test-suite) | Did a change break something? | 331 tests |
+| [Test suite](#test-suite) | Did a change break something? | 334 tests |
 | [Scorecard](#scorecard) | Are known attacks caught and harmless activity left alone? | 39 cases |
 | [Benchmark](#benchmark) | How well does it do on traffic it has never seen? | 33 sessions |
 
@@ -42,6 +42,7 @@ On Windows, antivirus may block some tests, because they contain real attack com
 | `test_rules_and_incidents.py` | 7 | The examples inside each YAML rule, and joining alerts into incidents |
 | `test_gap_fixes_pcap.py` | 4 | Past misses in captures: a signature split across packets, large UDP uploads |
 | `test_infection_story.py` | 4 | How an infection arrived and when it started |
+| `test_public_demo.py` | 3 | The public demo keeps nothing and shows nobody else's data |
 
 Run one file with `python -m pytest tests/test_reliability.py -v`.
 

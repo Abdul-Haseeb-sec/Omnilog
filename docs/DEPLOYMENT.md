@@ -50,6 +50,17 @@ export OMNILOG_PROD=1
 
 Set `API_KEY` before using this script. It listens on every address.
 
+## Vercel (public demo)
+
+The [live demo](https://omnilog-omega.vercel.app) runs from this repository. [vercel.json](../vercel.json) builds the dashboard, and [api/index.py](../api/index.py) runs the server as a function under `/api`. Every push to `main` updates it. To make your own, import the repository in Vercel and leave **Root Directory** empty.
+
+It is a demo, not a full installation:
+
+- Files can be up to 4 MB, because Vercel rejects requests over 4.5 MB.
+- Nothing is saved: no reports, no tags. Visitors cannot see each other's results.
+- Addresses are not looked up online.
+- Files do leave your computer, so use your own installation for private data.
+
 ## Render
 
 [render.yaml](../render.yaml) starts the API only and generates an `API_KEY` for you. Host the dashboard separately, build it with `VITE_API_URL` set to the API's address, and set `CORS_ORIGINS` on the API to the dashboard's address. Without a persistent disk, saved reports and tags are lost when the service restarts. This setup has not been tested.
@@ -71,6 +82,7 @@ Copy [.env.example](../.env.example) to `.env` and change what you need.
 | `ABUSEIPDB_API_KEY` | *(empty)* | Enables AbuseIPDB lookups; when unset, AlienVault OTX is used. |
 | `API_PORT` | `5000` | Port bound by Flask/Gunicorn. |
 | `API_HOST` | `127.0.0.1` without `API_KEY`, otherwise `0.0.0.0` | Address `python api_server.py` listens on. Without a key it stays on this computer. `run_prod.sh` always listens on every address, so set `API_KEY` there. |
+| `PUBLIC_DEMO` | *(unset)* | Set to `1` to analyse files for anyone without saving reports or tags. Used on Vercel. |
 | `REPUTATION_LOOKUPS` | `1` | Set to `0` to never send IP addresses to AbuseIPDB or AlienVault OTX. |
 | `CORS_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | Comma-separated allowed CORS origins. |
 | `MAX_UPLOAD_MB` | `500` | Maximum upload file size in MB (decompressed `.gz` guard is `2x`). |
