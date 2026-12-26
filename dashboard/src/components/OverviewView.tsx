@@ -202,6 +202,42 @@ export function OverviewView({
         )}
       </section>
 
+      {!!report.incidents?.length && report.incidents.length < report.alerts.length && (
+        <section className="panel" aria-label="Incidents">
+          <div className="section-head">
+            <h2>
+              {report.alerts.length.toLocaleString()} alerts, {report.incidents.length.toLocaleString()}{' '}
+              {report.incidents.length === 1 ? 'incident' : 'incidents'}
+            </h2>
+            <p>Alerts about the same computer or attacker, joined in the order they happened.</p>
+          </div>
+          <ul className="incidents">
+            {report.incidents.slice(0, 5).map(inc => {
+              const first = report.alerts.find(a => a.incident === inc.id)
+              return (
+                <li key={inc.id}>
+                  <button type="button" className="incident" disabled={!first} onClick={() => first && open(first, inc.address)}>
+                    <StatusBadge level={inc.severity} />
+                    <span>
+                      <strong className="mono">{inc.address}</strong>
+                      <span className="incident-steps">{inc.steps.join(' → ')}</span>
+                    </span>
+                    <span className="muted">
+                      {inc.alert_count.toLocaleString()} {inc.alert_count === 1 ? 'alert' : 'alerts'}
+                    </span>
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+          {report.incidents.length > 5 && (
+            <p className="t-13 muted fields-note">
+              The 5 most serious are shown. See Sources for the other {(report.incidents.length - 5).toLocaleString()}.
+            </p>
+          )}
+        </section>
+      )}
+
       {report.alerts.length > 0 && (
         <section className="panel timeline" aria-label="What happened">
           <div className="section-head">

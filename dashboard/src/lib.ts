@@ -4,6 +4,7 @@ export type Verdict = 'TRUE POSITIVE' | 'FALSE POSITIVE' | 'UNKNOWN'
 export interface Alert {
   source_ip: string
   tag_ip?: string | null
+  incident?: number
   dest_ip?: string
   classification: Verdict
   classification_source?: string
@@ -23,6 +24,18 @@ export interface Alert {
   dynamic_context?: Record<string, unknown>
   victim?: { ip?: string; mac?: string; host?: string; user?: string; name?: string }
   attacker?: { ip?: string }
+}
+
+/** Alerts that belong to one story, grouped by the server */
+export interface Incident {
+  id: number
+  severity: Severity
+  title: string
+  address: string
+  steps: string[]
+  alert_count: number
+  start: string | null
+  end: string | null
 }
 
 export interface Check {
@@ -45,6 +58,7 @@ export interface Coverage {
 export interface Report {
   timestamp: string
   alerts: Alert[]
+  incidents?: Incident[]
   checks?: Check[]
   request_id?: string
   coverage?: Coverage
