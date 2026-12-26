@@ -27,6 +27,11 @@ import dpkt  # type: ignore[import-untyped]
 import re
 import struct
 
+if os.name == 'nt':
+    import msvcrt
+else:
+    import fcntl
+
 # ── Module-level malware signature cache ──────────────────────────────────────
 
 def _load_malware_signatures():
@@ -57,27 +62,34 @@ def _load_malware_signatures():
 _MALWARE_SIGS: list = []  # Populated after Flask app+logging init below
 
 class FileLock:
+    """One writer at a time. The operating system holds the lock, so it is released even if the server is killed."""
+
     def __init__(self, path, timeout=10):
         self.lock_path = path + '.lock'
         self.timeout = timeout
 
     def __enter__(self):
-        start = time.time()
+        start = time.monotonic()
+        self.fd = os.open(self.lock_path, os.O_CREAT | os.O_RDWR)
         while True:
             try:
-                self.fd = os.open(self.lock_path, os.O_CREAT | os.O_EXCL | os.O_RDWR)
+                if os.name == 'nt':
+                    msvcrt.locking(self.fd, msvcrt.LK_NBLCK, 1)
+                else:
+                    fcntl.flock(self.fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
                 return self
-            except FileExistsError:
-                if time.time() - start > self.timeout:
-                    raise TimeoutError(f"Could not acquire lock for {self.lock_path}")
+            except OSError:
+                if time.monotonic() - start > self.timeout:
+                    os.close(self.fd)
+                    raise TimeoutError(f"Could not acquire lock for {self.lock_path}") from None
                 time.sleep(0.05)
-                
+
     def __exit__(self, exc_type, exc_val, exc_tb):
+        # The empty file stays: deleting it could let two writers lock different files.
+        if os.name == 'nt':
+            os.lseek(self.fd, 0, os.SEEK_SET)
+            msvcrt.locking(self.fd, msvcrt.LK_UNLCK, 1)
         os.close(self.fd)
-        try:
-            os.remove(self.lock_path)
-        except OSError:
-            pass
 
 # ── Configuration ──────────────────────────────────────────────────────────────
 try:
