@@ -135,6 +135,13 @@ CHECKS = {
         "This matches the way a known malware family starts itself.",
         "Isolate the host and check the file or address in the evidence.",
     ),
+    "powershell_download": (
+        "PowerShell fetched something from the internet",
+        "medium",
+        "T1059.001",
+        "PowerShell asked an outside web server for a page or file over an unencrypted connection. Fake CAPTCHA and fake update pages start infections this way.",
+        "Ask the user whether they pasted or ran a command. Check what came back from that server and what the computer did next.",
+    ),
     "regular_checkins": (
         "Regular check-ins to one address",
         "low",
@@ -417,6 +424,7 @@ LSASS_READERS = re.compile(
     r"|\\(?:MsMpEng|MsSense|SenseIR|MpDefenderCoreService)\.exe$",
     re.I,
 )
+POWERSHELL_AGENT = re.compile(r"\b(?:Windows)?PowerShell/\d", re.I)
 SPRAY_MIN_SOURCES = 10
 FAST_SPRAY_MIN_SOURCES = 5  # same account, within FAST_SPRAY_SECONDS
 FAST_SPRAY_SECONDS = 600
@@ -552,6 +560,7 @@ class Observer:
         self.checkins = {}  # (source, dest, port) -> latest connections
         self.contacts = {}  # (source, dest, port) -> tries, failures and latest records, TCP only
         self.capture_shows_answers = False
+        self.powershell_servers = set()  # (source, dest) where PowerShell fetched something
 
     def _add(self, check, source, record, dest=""):
         hit = self.hits.setdefault(
@@ -614,6 +623,13 @@ class Observer:
 
         if _is_outside(dest) and str(r.get("proto") or "tcp").lower() == "tcp":
             self._contact(r, (source, dest, str(r.get("id.resp_p"))))
+
+        if _is_outside(dest) and not _is_outside(source) and (r.get("uri") or r.get("url")):
+            if POWERSHELL_AGENT.search(str(r.get("user_agent") or "")):
+                self.powershell_servers.add((source, dest))
+            # Whatever else came from the same server belongs to the same story
+            if (source, dest) in self.powershell_servers:
+                self._add("powershell_download", source, r, dest)
 
         if r.get("ids_signature"):
             hit = self._add("ids_alert", source, r, dest)
@@ -976,7 +992,7 @@ def _parties(alert):
         }
         attacker = {
             "ip": dest
-            if alert.get("detection_type") in ("data_exfiltration", "regular_checkins", "malware_beacon", "unanswered_calls") and _is_ip(dest)
+            if alert.get("detection_type") in ("data_exfiltration", "regular_checkins", "malware_beacon", "unanswered_calls", "powershell_download") and _is_ip(dest)
             else None
         }
     return tuple({k: v for k, v in side.items() if v} for side in (victim, attacker))

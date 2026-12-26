@@ -826,10 +826,11 @@ def extract_pcap_to_jsonl(pcap_path: str, output_path: str) -> dict:
                         elif tcp.data.startswith(HTTP_METHODS):
                             head = tcp.data[:4096].decode('latin-1', errors='ignore').split('\r\n')
                             agent = next((h.split(':', 1)[1].strip() for h in head[1:] if h.lower().startswith('user-agent:')), '')
+                            site = next((h.split(':', 1)[1].strip() for h in head[1:] if h.lower().startswith('host:')), '')
                             out.write(json.dumps({
                                 "ts": ts, "id.orig_h": src_ip, "id.resp_h": dst_ip, "id.resp_p": tcp.dport,
                                 "proto": "tcp", "service": "http_request", "pcap_event": "http_request",
-                                "uri": head[0], "user_agent": agent,
+                                "uri": head[0], "user_agent": agent, "http_host": site,
                             }) + '\n')
                             stats["http_events"] += 1
 
