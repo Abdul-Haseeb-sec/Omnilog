@@ -836,6 +836,8 @@ REPEAT_WINDOW_SECONDS, REPEAT_SLOW_TOTAL = 86400, 40
 # Ports used to move between computers. Many hosts on 80 or 443 is ordinary browsing.
 SWEEP_PORTS = frozenset({21, 22, 23, 135, 139, 445, 1433, 3306, 3389, 5900, 5985, 5986})
 SWEEP_THRESHOLD = 20
+SWEEP_FAILED_THRESHOLD = 10  # fewer computers are enough when none of them answered
+DGA_MIN_NAMES = 50  # malware that guesses domain names fails on many different ones; people mistype a few
 
 
 def _close_together(times, needed):
@@ -893,6 +895,7 @@ def evaluate_rules(records, threshold=None, window_hours=1, stats=None):
     outbound_bytes = collections.defaultdict(collections.Counter)
     bytes_ts = {}
     swept = collections.defaultdict(set)  # (source, port) -> computers tried
+    sweep_failed = collections.defaultdict(set)
     swept_ts = {}
     key_times = collections.defaultdict(list)
     untimed_keys = collections.Counter()
@@ -958,6 +961,8 @@ def evaluate_rules(records, threshold=None, window_hours=1, stats=None):
                         port = None
                     if port in SWEEP_PORTS:
                         swept[(orig_h, port)].add(resp_h)
+                        if record.get('conn_state') in ('S0', 'REJ', 'RSTOS0'):
+                            sweep_failed[(orig_h, port)].add(resp_h)
                         span = swept_ts.setdefault((orig_h, port), [_tsf, _tsf])
                         span[0], span[1] = min(span[0], _tsf), max(span[1], _tsf)
                 auth = record.get('auth_success')
@@ -1227,7 +1232,7 @@ def evaluate_rules(records, threshold=None, window_hours=1, stats=None):
             })
 
     for (ip, port), targets in swept.items():
-        if len(targets) >= SWEEP_THRESHOLD:
+        if len(targets) >= SWEEP_THRESHOLD or len(sweep_failed[(ip, port)]) >= SWEEP_FAILED_THRESHOLD:
             ts_r = swept_ts[(ip, port)]
             alerts.append({
                 'source_ip': ip, 'dest_ip': f'{len(targets)} hosts',
@@ -1235,6 +1240,7 @@ def evaluate_rules(records, threshold=None, window_hours=1, stats=None):
                 'window_end': datetime.fromtimestamp(ts_r[1], tz=timezone.utc).isoformat(),
                 'event_count': len(targets),
                 'detection_type': 'host_sweep',
+                **({} if len(targets) >= SWEEP_THRESHOLD else {'severity': 'medium'}),
                 'raw_logs': [],
                 'detection_confidence': 'Behaviour match',
                 'metrics': {'port': port, 'hosts': len(targets), 'sample_hosts': sorted(targets)[:25]},
