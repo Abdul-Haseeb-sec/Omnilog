@@ -858,6 +858,10 @@ def _close_together(times, needed):
     return any(times[i + needed - 1] - times[i] <= REPEAT_WINDOW_SECONDS for i in range(len(times) - needed + 1))
 
 
+# Windows asks for these by itself to find a proxy or a domain controller, and often gets no answer
+WINDOWS_LOOKUPS = re.compile(r'(?:wpad|_ldap|_kerberos|_gc)\.', re.I)
+
+
 def evaluate_rules(records, threshold=None, window_hours=1, stats=None):
     """
     O(N) streaming cumulative anomaly detection.
@@ -1052,6 +1056,8 @@ def evaluate_rules(records, threshold=None, window_hours=1, stats=None):
             detection_type = 'login_brute_force'  # Windows, su and application logins are not SSH
         elif detection_type == 'dns_anomaly' and str(record.get('query') or '').rstrip('.').lower().endswith('.arpa'):
             continue  # reverse lookups without an answer are ordinary
+        elif detection_type == 'dns_anomaly' and WINDOWS_LOOKUPS.match(str(record.get('query') or '')):
+            continue
 
         if not is_error:
             continue
