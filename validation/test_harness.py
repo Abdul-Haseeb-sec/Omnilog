@@ -894,6 +894,7 @@ def evaluate_rules(records, threshold=None, window_hours=1, stats=None):
     ip_to_full_name = collections.defaultdict(set)
     ip_to_username = collections.defaultdict(set)
     ip_to_malware = collections.defaultdict(set)
+    malware_since = {}  # address -> time of its first malware traffic
     ip_to_c2_port = collections.defaultdict(set)
     ip_to_c2_ip = collections.defaultdict(set)
 
@@ -1004,6 +1005,7 @@ def evaluate_rules(records, threshold=None, window_hours=1, stats=None):
             
             if is_malware:
                 if record.get('malware_name'): ip_to_malware[orig_h].add(str(record['malware_name']))
+                if _tsf is not None: malware_since[orig_h] = min(_tsf, malware_since.get(orig_h, _tsf))
                 if record.get('id.resp_p'): ip_to_c2_port[orig_h].add(str(record['id.resp_p']))
                 if record.get('id.resp_h'): ip_to_c2_ip[orig_h].add(str(record['id.resp_h']))
                 
@@ -1323,7 +1325,9 @@ def evaluate_rules(records, threshold=None, window_hours=1, stats=None):
         # If a C2 port/IP is known, optionally append a clause like `f" (C2: {c2_ip}:{c2_port})"`
         
         try:
-            dt_obj = datetime.fromisoformat(alert['window_start'])
+            # Another alert on the same computer may start before the infection did
+            dt_obj = (datetime.fromtimestamp(malware_since[orig_h], tz=timezone.utc) if ip_to_malware.get(orig_h) and orig_h in malware_since
+                      else datetime.fromisoformat(alert['window_start']))
             weekday = dt_obj.strftime("%A")
             date_str = dt_obj.strftime("%Y-%m-%d")
             hh_mm = dt_obj.strftime("%H:%M")
