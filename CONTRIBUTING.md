@@ -76,16 +76,37 @@ Examples:
 Run these from the repository root before opening a pull request:
 
 ```bash
-python -m pytest tests/ -v
+python -m pytest tests/
 python alarmcheck/run.py
-cd dashboard && npm run lint && npx tsc --noEmit && npm run build
+cd dashboard && npm run lint && npm run build
 ```
 
-When adding or changing a detection:
+[docs/TESTING.md](docs/TESTING.md) explains what each test file covers. GitHub runs the same checks on every pull request.
+
+## Add a Detection in One File
+
+This is the easiest way to contribute, and needs no Python.
+
+1. Copy [detections/web_shell.yml](detections/web_shell.yml) and change the title, description, `action`, `level` and `selection`.
+2. Under `tests`, list records that must match and similar harmless ones that must not. The test suite runs them for you.
+3. Run `python -m pytest tests/test_rules_and_incidents.py`.
+
+`selection` compares fields of one record. Add `|contains`, `|gte`, `|lte`, `|gt`, `|lt` or `|exists` to a field name for other comparisons. `gte` under `correlation` is how many matches from one source raise the alert.
+
+When adding or changing a detection in Python:
 
 1. Add a labelled positive case (and a benign negative case) to `alarmcheck/run.py`.
 2. Verify `python alarmcheck/run.py` passes with no unexpected false alarms.
-3. Document any known limitations honestly in `README.md` or `CHANGELOG.md`.
+3. If it looks at network behaviour, run `python benchmark/run.py --set practice` and check that no normal session gains an alert. Do not tune against the final set.
+4. Document any known limitations honestly in `KNOWN_GAPS.md`, and add the detection to `docs/DETECTIONS.md`.
+
+## Releases
+
+Versions follow [Semantic Versioning](https://semver.org/). To release:
+
+1. Move the `[Unreleased]` entries in `CHANGELOG.md` under the new version and date.
+2. Set the same version in `dashboard/package.json` (`npm version <version> --no-git-tag-version`).
+3. When both workflows pass on `main`, tag it: `git tag -a v<version> -m "OmniLog <version>"`, then push the tag.
 
 ## Reporting Bugs
 

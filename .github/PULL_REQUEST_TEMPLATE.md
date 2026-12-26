@@ -12,9 +12,9 @@ Describe what changed and why.
 
 ## Verification
 
-- [ ] `python -m pytest tests/ -v`
+- [ ] `python -m pytest tests/`
 - [ ] `python alarmcheck/run.py`
-- [ ] `cd dashboard && npm run lint && npx tsc --noEmit && npm run build`
+- [ ] `cd dashboard && npm run lint && npm run build`
 
 Paste relevant output or screenshots below.
 
