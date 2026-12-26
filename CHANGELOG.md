@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.1.0] - 2026-12-26
+
+### Added
+- A [live demo](https://omnilog-omega.vercel.app) on Vercel, updated on every push to `main`.
+- `PUBLIC_DEMO` setting: analyses files for anyone and saves no reports or tags. The first screen says so.
+
 ## [3.0.0] - 2026-12-26
 
 A major version because the Docker setup changed. Read the upgrade steps first if you run 2.0.0 in Docker.
@@ -113,6 +119,7 @@ A major version because the Docker setup changed. Read the upgrade steps first i
 - API-key authentication (`X-API-Key`), CORS lockdown, upload rate limiting, Docker Compose deployment, Gunicorn production script, and GitHub Actions CI.
 - `alarmcheck/run.py` labelled detection scorecard and `tests/` unit test suite.
 
-[Unreleased]: https://github.com/Abdul-Haseeb-sec/Omnilog/compare/v3.0.0...HEAD
+[Unreleased]: https://github.com/Abdul-Haseeb-sec/Omnilog/compare/v3.1.0...HEAD
+[3.1.0]: https://github.com/Abdul-Haseeb-sec/Omnilog/compare/v3.0.0...v3.1.0
 [3.0.0]: https://github.com/Abdul-Haseeb-sec/Omnilog/compare/v2.0.0...v3.0.0
 [2.0.0]: https://github.com/Abdul-Haseeb-sec/Omnilog/releases/tag/v2.0.0
