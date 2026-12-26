@@ -964,7 +964,7 @@ def evaluate_rules(records, threshold=None, window_hours=1, stats=None):
                 if resp_h and auth in (False, 'F', 'f', 'false'):
                     distributed_ssh[resp_h][orig_h] += 1
                     distributed_services[resp_h].add(str(record.get('service') or 'ssh'))
-                    if record.get('pcap_event') == 'syn':
+                    if record.get('pcap_event') in ('syn', 'ssh_open'):
                         syn_only_ssh.add(resp_h)
                     distributed_ssh_ts.setdefault(resp_h, [_tsf, _tsf])[1] = _tsf
                 pb = record.get('payload_bytes') or record.get('orig_bytes')

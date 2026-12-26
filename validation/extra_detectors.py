@@ -604,7 +604,7 @@ class Observer:
             self._add(r["event_type"], source, r, dest)
 
         auth = _truth(r.get("auth_success"))
-        if auth is not None and r.get("pcap_event") != "syn":
+        if auth is not None and r.get("pcap_event") not in ("syn", "ssh_open"):
             target = dest or str(r.get("hostname") or "")
             if auth is False:
                 self.fails[source].append(r)

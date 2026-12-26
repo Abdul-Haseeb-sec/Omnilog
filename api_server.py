@@ -280,6 +280,8 @@ def extract_pcap_to_jsonl(pcap_path: str, output_path: str) -> dict:
                              "tcp_bytes_tracked": 0, "packets_read": 0, "errors": 0, "linktype": "", "truncated": False}
     strong_sigs = [s for s in _MALWARE_SIGS if s['confidence'] != 'Weak Heuristic']  # weak ones never raise an alert
     connections: dict = {}    # (client, port, server, port) -> sequence number of its SYN
+    ssh_opened = set()  # server-side flows already counted as SSH on an unusual port
+    answered = set()  # server-side flows that accepted the connection
     ftp_logins = {}  # flow -> (user name, password was just sent)
     tails = {}  # flow -> (next sequence number, end of what was searched)
     web_replies = set()  # flows carrying a web page on any port
@@ -789,6 +791,8 @@ def extract_pcap_to_jsonl(pcap_path: str, output_path: str) -> dict:
                             if len(connections) >= 1_000_000:
                                 connections.clear()  # bound memory on scans and floods
                             connections[flow] = tcp.seq
+                            ssh_opened.discard((dst_ip, tcp.dport, src_ip, tcp.sport))
+                            answered.discard((dst_ip, tcp.dport, src_ip, tcp.sport))
                             rec = {"ts": ts, "id.orig_h": src_ip, "id.resp_h": dst_ip,
                                    "id.resp_p": tcp.dport, "proto": "tcp",
                                    "pcap_event": "syn"}
@@ -797,6 +801,26 @@ def extract_pcap_to_jsonl(pcap_path: str, output_path: str) -> dict:
                                 rec["auth_success"] = False
                             out.write(json.dumps(rec) + '\n')
                             stats["tcp_connections"] += 1
+
+                        # The server accepted: without this, a call that got no answer looks like any other
+                        elif (tcp.flags & dpkt.tcp.TH_SYN and tcp.flags & dpkt.tcp.TH_ACK and flow not in answered
+                              and (dst_ip, tcp.dport, src_ip, tcp.sport) in connections):
+                            if len(answered) >= 1_000_000: answered.clear()
+                            answered.add(flow)
+                            out.write(json.dumps({
+                                "ts": ts, "id.orig_h": dst_ip, "id.resp_h": src_ip, "id.resp_p": tcp.sport,
+                                "proto": "tcp", "pcap_event": "answered",
+                            }) + '\n')
+
+                        # An SSH server introduces itself first, which gives it away on any port
+                        elif (tcp.data.startswith(b'SSH-') and tcp.sport != 22 and flow not in ssh_opened
+                              and (dst_ip, tcp.dport, src_ip, tcp.sport) in connections):
+                            if len(ssh_opened) >= 1_000_000: ssh_opened.clear()
+                            ssh_opened.add(flow)
+                            out.write(json.dumps({
+                                "ts": ts, "id.orig_h": dst_ip, "id.resp_h": src_ip, "id.resp_p": tcp.sport,
+                                "proto": "tcp", "pcap_event": "ssh_open", "service": "ssh", "auth_success": False,
+                            }) + '\n')
 
                         # HTTP request line and headers, so web attack signatures apply to captures too
                         elif tcp.data.startswith(HTTP_METHODS):
