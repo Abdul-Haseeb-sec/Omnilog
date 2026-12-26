@@ -1161,6 +1161,8 @@ def evaluate_rules(records, threshold=None, window_hours=1, stats=None):
             avg_entropy = sum(_shannon_entropy(d) for d in domains) / diversity if diversity else 0
             stddev = _compute_timing_stddev(dns_arrival_times[orig_h])
 
+            if diversity < DGA_MIN_NAMES:
+                alert['severity'] = 'low'
             alert['metrics'] = {
                 'diversity': diversity,
                 'avg_entropy': round(avg_entropy, 2),
